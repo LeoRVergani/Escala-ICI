@@ -1772,3 +1772,12 @@ test('PLANTAO-HOJE-CICLOS-1 — o Plantão publicado vale quando é da competên
   assert.match(app, /const periodoDaCompetenciaAtivaApp = periodoDoPonto\(competenciaAtiva\);/u);
   assert.match(app, /periodoDaCompetenciaAtivaApp === null \? null : \{ inicio: periodoDaCompetenciaAtivaApp\.periodoInicio, fim: periodoDaCompetenciaAtivaApp\.periodoFim \}/u);
 });
+
+test('FERIADO-HE-MATRIZ-1 — na matriz de fim de ano 25/12 e 01/01 são sempre feriado: folga → FOLGA, trabalha → Hora Extra com o turno', async () => {
+  const [parser, docs] = await Promise.all([ler('packages/contrato/src/parserMatrizTurnos.ts'), ler('docs/spec/IMPORTADOR_MATRIZ_TURNOS.md')]);
+  assert.match(parser, /const FERIADOS_FIXOS = \['12-25', '01-01'\];/u);
+  assert.match(parser, /FERIADOS_FIXOS\.includes\(dataIso\.slice\(5\)\)/u);
+  assert.match(parser, /feriados\.has\(dataIso\) && opts\.catalogo\.HE !== undefined \? criarDiaHoraExtra\(opts\.catalogo\.HE, tipo\)/u);
+  assert.match(parser, /for \(const codigo of \['FOLGA', 'DF', 'DU', 'HE'\]\)/u);
+  for (const trecho of ['25/12 e 01/01 são sempre feriado', 'Hora Extra']) assert.ok(docs.includes(trecho), trecho);
+});

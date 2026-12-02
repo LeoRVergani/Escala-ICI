@@ -101,7 +101,7 @@ describe('MATRIZ-TURNOS-1 — leitura das datas', () => {
   it('feriados vêm do cabeçalho ("Feriado" na célula da data)', () => {
     const r = parsePlanilhaMatrizTurnos(montarMatriz(), opcoesPadrao);
     expect(r.matriz?.feriados).toEqual(['2026-12-25', '2027-01-01']);
-    expect(r.avisos.join(' ')).toContain('Feriados lidos do cabeçalho: 25/12, 01/01.');
+    expect(r.avisos.join(' ')).toContain('Feriados considerados (Natal, Ano Novo e os marcados no cabeçalho): 25/12, 01/01.');
   });
 
   it('dia da semana do cabeçalho que não bate com a data vira ALERTA (não bloqueia)', () => {
@@ -142,13 +142,51 @@ describe('MATRIZ-TURNOS-1 — os documentos por pessoa', () => {
     expect(tudo.filter(([, dia]) => dia.c === 'FOLGA').every(([data]) => ['2026-12-25', '2027-01-01'].includes(data))).toBe(true);
   });
 
+  it('HE-FERIADO-1 — quem trabalha em feriado vira Hora Extra com o turno; quem folga fica FOLGA', () => {
+    const todos = r.documentos.flatMap((d) => Object.entries(d.dias).map(([data, dia]) => ({ login: d.login, data, dia })));
+    const noFeriado = todos.filter(({ data }) => ['2026-12-25', '2027-01-01'].includes(data));
+    expect(noFeriado.length).toBe(PESSOAS.length * 2);
+    for (const { login, data, dia } of noFeriado) {
+      if (dia.c === 'HE') {
+        expect(dia.t, `${login} ${data}`).toMatch(/^(MD|M|T|N)$/u);
+        expect(dia.i, `${login} ${data}`).toBeDefined();
+        expect(dia.m, `${login} ${data}: HE não soma horas de jornada`).toBeUndefined();
+      } else {
+        expect(dia.c, `${login} ${data}`).toBe('FOLGA');
+      }
+    }
+    // 4 turnos por feriado: 4 pessoas em HE e as demais em FOLGA
+    expect(noFeriado.filter(({ dia }) => dia.c === 'HE').length).toBe(8);
+    // fora dos feriados nunca há HE
+    expect(todos.filter(({ data, dia }) => dia.c === 'HE' && !['2026-12-25', '2027-01-01'].includes(data))).toEqual([]);
+  });
+
+  it('HE-FERIADO-1 — 25/12 e 01/01 são feriado mesmo sem "Feriado" no cabeçalho; outro feriado só vale se o cabeçalho marcar', () => {
+    const sem = parsePlanilhaMatrizTurnos(montarMatriz({ feriados: [] }), opcoesPadrao);
+    expect(sem.matriz?.feriados).toEqual(['2026-12-25', '2027-01-01']);
+    const dias = sem.documentos.flatMap((d) => Object.entries(d.dias));
+    expect(dias.filter(([, dia]) => dia.c === 'HE' || dia.c === 'FOLGA').every(([data]) => ['2026-12-25', '2027-01-01'].includes(data))).toBe(true);
+    // um feriado só do cabeçalho (ex.: 20/12) também vale
+    const extra = parsePlanilhaMatrizTurnos(montarMatriz({ feriados: ['2026-12-21'] }), opcoesPadrao);
+    expect(extra.matriz?.feriados).toEqual(['2026-12-21', '2026-12-25', '2027-01-01']);
+  });
+
   it('cada pessoa tem exatamente o que a matriz diz, dia a dia (conferido contra a própria matriz de origem)', () => {
     for (const nome of PESSOAS) {
       for (let i = 0; i < 16; i += 1) {
         const data = dataMais('2026-12-19', i);
         const k = [0, 1, 2, 3].find((turno) => quemCobre(i, turno) === nome);
-        const esperado = k === undefined ? ['FOLGA', 'DF', 'DU'] : [TURNOS[k]![1]];
-        expect(esperado, `${nome} em ${data}`).toContain(doc(nome).dias[data]!.c);
+        const feriado = ['2026-12-25', '2027-01-01'].includes(data);
+        const dia = doc(nome).dias[data]!;
+        if (k === undefined) {
+          expect(['FOLGA', 'DF', 'DU'], `${nome} em ${data}`).toContain(dia.c);
+        } else if (feriado) {
+          // trabalhou no feriado → Hora Extra, mantendo o turno e o horário em que trabalha
+          expect(dia.c, `${nome} em ${data}`).toBe('HE');
+          expect(dia.t, `${nome} em ${data}`).toBe(TURNOS[k]![1]);
+        } else {
+          expect(dia.c, `${nome} em ${data}`).toBe(TURNOS[k]![1]);
+        }
       }
     }
   });
@@ -156,7 +194,7 @@ describe('MATRIZ-TURNOS-1 — os documentos por pessoa', () => {
   it('os totais fecham: dias trabalhados + folgas = 16 e o turno padrão é o mais frequente', () => {
     for (const d of r.documentos) {
       const t = d.totais;
-      expect(t.diasTrabalhados + t.df + t.du + t.folga).toBe(16);
+      expect(t.diasTrabalhados + t.he + t.df + t.du + t.folga).toBe(16);
       expect(d.turnoPadrao).toMatch(/^(MD|M|T|N)$/u);
     }
   });

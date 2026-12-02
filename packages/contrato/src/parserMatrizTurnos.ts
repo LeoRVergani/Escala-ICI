@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 
 import { CATALOGO_SOC } from './catalogo.js';
+import { criarDiaHoraExtra } from './horaExtra.js';
 import { obterCelula, textoCelula } from './celulas.js';
 import { periodoDoPonto } from './jornada.js';
 import { normalizarChaveEstrutural, normalizarTexto } from './normalizar.js';
@@ -146,6 +147,9 @@ function diaDeTrabalho(tipo: TipoTurno): Dia | undefined {
   return { c: tipo.codigo.toUpperCase(), i: tipo.horaInicio, f: tipo.horaFim, m: tipo.duracaoMinutos, vd: tipo.viraDia };
 }
 
+/** Feriados nacionais que valem em qualquer matriz (mês-dia). */
+const FERIADOS_FIXOS = ['12-25', '01-01'];
+
 /** Código da folga de um dia em que a pessoa não cobre nenhum turno. */
 export function codigoDeFolga(dataIso: string, ehFeriado: boolean): 'FOLGA' | 'DF' | 'DU' {
   if (ehFeriado) return 'FOLGA';
@@ -223,7 +227,8 @@ export function parsePlanilhaMatrizTurnos(arquivo: ArrayBuffer, opts: OpcoesPars
     }
     datas.push(dataIso);
     colunaDaData.set(dataIso, cabecalho.coluna);
-    if (normalizarChaveEstrutural(cabecalho.texto).includes('FERIADO')) feriados.add(dataIso);
+    // Natal (25/12) e Ano Novo (01/01) são sempre feriado, mesmo que o cabeçalho não diga; os demais vêm do cabeçalho.
+    if (normalizarChaveEstrutural(cabecalho.texto).includes('FERIADO') || FERIADOS_FIXOS.includes(dataIso.slice(5))) feriados.add(dataIso);
   }
   if (datas.length === 0) return { ...vazio, equipeNome: matriz.titulo, erros };
   const periodoInicio = datas[0]!;
@@ -269,7 +274,7 @@ export function parsePlanilhaMatrizTurnos(arquivo: ArrayBuffer, opts: OpcoesPars
       pessoa.turnos.set(dataIso, tipo);
     }
   }
-  for (const codigo of ['FOLGA', 'DF', 'DU']) {
+  for (const codigo of ['FOLGA', 'DF', 'DU', 'HE']) {
     if (opts.catalogo[codigo] === undefined) {
       erros.push({ linha: 0, coluna: '', valorEncontrado: codigo, motivo: `O catálogo não tem o código de folga ${codigo}.`, severidade: 'BLOQUEANTE' });
     }
@@ -292,7 +297,9 @@ export function parsePlanilhaMatrizTurnos(arquivo: ArrayBuffer, opts: OpcoesPars
     for (const dataIso of datas) {
       const tipo = pessoa.turnos.get(dataIso);
       if (tipo !== undefined) {
-        const dia = diaDeTrabalho(tipo);
+        // Quem trabalha num feriado (25/12, 01/01) tem o dia como Hora Extra — mesmo critério do Controle de Plantão.
+        const hora = feriados.has(dataIso) && opts.catalogo.HE !== undefined ? criarDiaHoraExtra(opts.catalogo.HE, tipo) : undefined;
+        const dia = hora !== undefined && hora.t !== undefined ? hora : diaDeTrabalho(tipo);
         if (dia !== undefined) dias[dataIso] = dia;
         contagem.set(tipo.codigo, (contagem.get(tipo.codigo) ?? 0) + 1);
       } else {
@@ -308,8 +315,8 @@ export function parsePlanilhaMatrizTurnos(arquivo: ArrayBuffer, opts: OpcoesPars
 
   const br = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
   avisos.push(`Escala em matriz (turno × data): ${documentos.length} pessoa(s), ${datas.length} dia(s), de ${br(periodoInicio)} a ${br(periodoFim)}. É uma importação em trecho: só esses dias são trocados.`);
-  avisos.push('Folga: feriado → FOLGA; sábado e domingo → DF; dia útil → DU. Tabelas ao lado da matriz (totais, fórmulas) são ignoradas.');
-  if (feriados.size > 0) avisos.push(`Feriados lidos do cabeçalho: ${[...feriados].map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`).join(', ')}.`);
+  avisos.push('Folga: feriado → FOLGA; sábado e domingo → DF; dia útil → DU. Quem trabalha em feriado fica com Hora Extra (HE) naquele turno. Tabelas ao lado da matriz (totais, fórmulas) são ignoradas.');
+  if (feriados.size > 0) avisos.push(`Feriados considerados (Natal, Ano Novo e os marcados no cabeçalho): ${[...feriados].map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`).join(', ')}.`);
 
   return {
     ok: erros.length === 0, equipeNome: matriz.titulo, periodoInicio, periodoFim, totalDias: datas.length, documentos, erros, avisos,

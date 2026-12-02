@@ -14,13 +14,14 @@ A detecção só roda quando **não** há aba "Escalistas" (6x1) nem tabela de P
 
 O cabeçalho não traz o ano. Ele vem do **título** ("Escala de Final de Ano 2026"), de uma data completa ou de `anoInicio`; o ano é confirmado pelo **dia da semana** do
 cabeçalho (se não bater, vale o ano vizinho que bate) e **vira** quando o mês volta (dezembro → janeiro). Dia da semana que não bate com a data é `ALERTA`.
-Células de data com a palavra **"Feriado"** marcam feriados.
+Células de data com a palavra **"Feriado"** marcam feriados. **25/12 e 01/01 são sempre feriado**, com ou sem a palavra.
 
 ## Folgas (decisão do gestor)
 
 | Dia | Código |
 |---|---|
-| feriado (cabeçalho com "Feriado") | `FOLGA` |
+| feriado (25/12, 01/01 ou cabeçalho com "Feriado") — folga | `FOLGA` |
+| feriado — **trabalha** no turno | `HE` (Hora Extra, com o turno e o horário em que trabalha) |
 | sábado ou domingo | `DF` |
 | dia útil | `DU` |
 

@@ -12,6 +12,11 @@ O Dashboard tem a sua própria versão: veja `CHANGELOG-DASHBOARD.md`. O App con
 ao voltar para a tela e a cada 15 minutos; se a versão publicada for outra,
 mostra **"Nova versão disponível · Atualizar"**.
 
+## 3.12.7 — escala de fim de ano: Natal e Ano Novo são feriado; quem trabalha vira Hora Extra (patch 0116)
+- Na importação da matriz "turno × data" (arquivo de fim de ano), **25/12 e 01/01 são sempre feriado**, mesmo que o cabeçalho não diga "Feriado". Quem **folga** nesses dias fica com **FOLGA**
+  (Folga - Feriado); quem **trabalha** fica com **Hora Extra (HE)** no turno em que trabalha (mesmo critério do Controle de Plantão: a HE não conta como dia trabalhado nem soma horas de jornada).
+- Antes, quem trabalhava no feriado aparecia com o turno normal. Outros feriados continuam vindo da palavra "Feriado" no cabeçalho.
+
 ## 3.12.6 — correção: o card "De plantão agora / Próximo plantão" voltou na tela Hoje
 - Desde o calendário do ponto do RH (3.12.3), na janela em que dois ciclos se **sobrepõem** (17 a 25/11/2026: do "Novembro" antigo, 26/10–25/11, e do "Dezembro" novo, 17/11–15/12) o App
   achava o Plantão certo pela data, mas depois comparava a competência **só pelo texto** ("2026-11" ≠ "2026-12") e o tratava como "sem escala": o card de Plantão sumia da tela Hoje.

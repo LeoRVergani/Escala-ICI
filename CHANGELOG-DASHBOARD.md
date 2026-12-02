@@ -15,6 +15,11 @@ Regra (versionamento semântico), a mesma do App (`CHANGELOG.md`):
 → sobe o App; mexeu nos dois → sobe os dois. Um teste de fronteira confere que o número do `package.json` é o da
 primeira seção deste arquivo (e do `CHANGELOG.md`, no caso do App).
 
+## 1.15.1 — importação da matriz de fim de ano: Natal e Ano Novo são feriado; quem trabalha vira Hora Extra (patch 0116)
+- **25/12 e 01/01 são sempre feriado** na matriz "turno × data", mesmo sem "Feriado" no cabeçalho. Quem folga → **FOLGA**; quem trabalha → **Hora Extra (HE)** no turno em que trabalha
+  (antes ficava com o turno normal). Os totais separam a HE dos dias trabalhados, como no Controle de Plantão. Reimporte a matriz por cima para aplicar.
+- O aviso da importação passa a dizer "Feriados considerados (Natal, Ano Novo e os marcados no cabeçalho)".
+
 ## 1.15.0 — "Inverter escalas": trocar a escala de duas pessoas de uma vez (patch 0114)
 - Novo botão **"Inverter escalas"** (ao lado de "Adicionar colaborador"): escolha as duas pessoas e o período — padrão **todo o período**, com atalhos **Natal** e **Ano Novo** — e cada
   dia uma passa a ter o que a outra tinha. Para quando alguém combina de trocar a folga ("já combinei com o Daniel, eu folgo no Natal") e o coordenador não precisa mais trocar célula por célula.
