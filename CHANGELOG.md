@@ -12,6 +12,11 @@ O Dashboard tem a sua própria versão: veja `CHANGELOG-DASHBOARD.md`. O App con
 ao voltar para a tela e a cada 15 minutos; se a versão publicada for outra,
 mostra **"Nova versão disponível · Atualizar"**.
 
+## 3.12.8 — correção: a tela de login no celular não "quebra" mais quando mostra o aviso "Última abertura…" (patch 0117)
+- Quando a última abertura do App terminava mal (ex.: "a conexão demorou demais"), a tela de login mostra uma linha de diagnóstico. No celular essa linha ficava **ao lado** do cartão
+  (os dois no mesmo contêiner, em linha) e espremia o cartão para a esquerda, com os textos quebrando em várias linhas. Vinha desde a 3.7.2.
+- Agora o cartão e a linha de diagnóstico ficam **um embaixo do outro**, e a linha tem a mesma largura do cartão. Nada muda quando não há diagnóstico.
+
 ## 3.12.7 — escala de fim de ano: Natal e Ano Novo são feriado; quem trabalha vira Hora Extra (patch 0116)
 - Na importação da matriz "turno × data" (arquivo de fim de ano), **25/12 e 01/01 são sempre feriado**, mesmo que o cabeçalho não diga "Feriado". Quem **folga** nesses dias fica com **FOLGA**
   (Folga - Feriado); quem **trabalha** fica com **Hora Extra (HE)** no turno em que trabalha (mesmo critério do Controle de Plantão: a HE não conta como dia trabalhado nem soma horas de jornada).

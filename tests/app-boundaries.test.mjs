@@ -1781,3 +1781,13 @@ test('FERIADO-HE-MATRIZ-1 — na matriz de fim de ano 25/12 e 01/01 são sempre 
   assert.match(parser, /for \(const codigo of \['FOLGA', 'DF', 'DU', 'HE'\]\)/u);
   for (const trecho of ['25/12 e 01/01 são sempre feriado', 'Hora Extra']) assert.ok(docs.includes(trecho), trecho);
 });
+
+test('LOGIN-DIAGNOSTICO-VISUAL-1 — no celular o cartão de login e a linha de diagnóstico da sessão ficam em coluna (em linha, o texto espremia o cartão)', async () => {
+  const css = await ler('app/globals.css');
+  const painel = await ler('components/LoginPanel.tsx');
+  // o parágrafo de diagnóstico é irmão do cartão dentro de .login-card-wrap...
+  assert.match(painel, /<\/form>[\s\S]*?\{tipo === 'app' && diagnosticoSessao && <p className="login-diagnostico-sessao">/u);
+  // ...então o contêiner do celular precisa empilhar os dois
+  assert.match(css, /\.login-card-wrap \{\s*flex: 0 0 auto;\s*display: flex;[\s\S]*?flex-direction: column;[\s\S]*?\}/u);
+  assert.match(css, /\.login-diagnostico-sessao \{ width: min\(88vw, 420px\); max-width: 100%;/u);
+});
