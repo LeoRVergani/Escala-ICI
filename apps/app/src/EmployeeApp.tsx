@@ -79,7 +79,7 @@ import {
   CloudMoonRain,
   BellPlus,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AppFrame, type ItemNavegacao } from '@/components/AppFrame';
 import { LoginPanel } from '@/components/LoginPanel';
@@ -210,7 +210,11 @@ import {
   temJornadaPublicada,
   temPlantaoPublicado,
 } from './operacoesApp';
-import { ehInicioDeMes, faixaDoMes, feriadoNacional, textoPeriodoEscala } from './calendarioClareza';
+import { ehInicioDeMes, faixaDoMes, textoPeriodoEscala } from './calendarioClareza';
+import { feriadoDoDia, montarFeriados, obterFeriadosDaApi, tabelaDeReserva, type TabelaFeriados } from './feriados';
+
+/** FERIADOS-API-1 — a tabela de feriados que o calendário usa (reserva sem internet + BrasilAPI quando responde). */
+const FeriadosContext = createContext<TabelaFeriados>(tabelaDeReserva(2024, 2035));
 import { InformacoesParaVoce } from './informacoes/InformacoesParaVoce';
 import { RecadosAviso, RecadosTela } from './recados/RecadosTela';
 import { useRecados } from './recados/useRecados';
@@ -1614,12 +1618,18 @@ function DetalheDia({
   const diaFuturo = data > dataHoje && escala?.status === 'PUBLICADA';
   const ehFolgaTrocavel = diaEhFolgaTrocavel(escala?.dias[data]);
   const ehTrabalhoTrocavel = diaEhTrabalhoTrocavel(escala?.dias[data], catalogo);
+  const feriado = feriadoDoDia(useContext(FeriadosContext), data);
   return (
     <aside className="panel selected-day-card" aria-live="polite">
       <div className="selected-day-date">
         <small>{data === dataHoje ? 'Hoje' : 'Dia selecionado'}</small>
         <strong>{capitalizar(formatarData(data, { weekday: 'long' }))}</strong>
         <span>{formatarData(data, { day: '2-digit', month: 'long' })}</span>
+        {feriado !== null && (
+          <em className="selected-day-feriado" data-tipo={feriado.tipo}>
+            {feriado.tipo === 'feriado' ? `Feriado ${feriado.ambito}` : 'Data comemorativa'} · {feriado.nome}
+          </em>
+        )}
       </div>
       <div className="selected-day-shift" data-code={jornada.periodo}>
         <span className="selected-day-icon">
@@ -1733,6 +1743,7 @@ function CalendarioEscala({
   catalogo,
   onSelecionar,
 }: VisualizacaoEscalaProps) {
+  const tabelaFeriados = useContext(FeriadosContext);
   const espacosIniciais = datas[0] ? diaSemanaEscalaCivil(datas[0]) : 0;
   const espacosFinais = (7 - ((espacosIniciais + datas.length) % 7)) % 7;
 
@@ -1749,14 +1760,14 @@ function CalendarioEscala({
         {datas.map((data, indice) => {
           const jornada = resolverJornadaDia(escala, catalogo, data);
           // CALENDARIO-CLAREZA-1 — mês escrito onde ele começa, faixa de cor por mês e nome do feriado.
-          const feriado = feriadoNacional(data);
+          const feriado = feriadoDoDia(tabelaFeriados, data);
           const mostraMes = ehInicioDeMes(datas, indice);
           const classes = [
             data === dataHoje ? 'today' : '',
             data === dataSelecionada ? 'selected' : '',
             `mes-${faixaDoMes(datas, data)}`,
             mostraMes ? 'novo-mes' : '',
-            feriado !== null ? 'feriado' : '',
+            feriado !== null ? feriado.tipo : '',
           ].filter(Boolean).join(' ');
           return (
             <button
@@ -1769,14 +1780,14 @@ function CalendarioEscala({
                 weekday: 'long',
                 day: '2-digit',
                 month: 'long',
-              })}: ${jornada.descricao}${feriado !== null ? ` · feriado: ${feriado.nome}` : ''}`}
+              })}: ${jornada.descricao}${feriado !== null ? ` · ${feriado.tipo === 'feriado' ? 'feriado' : 'data comemorativa'}: ${feriado.nome}` : ''}`}
             >
               <span>
                 {formatarData(data, { day: 'numeric' })}
                 {mostraMes && <b className="cal-mes">{formatarData(data, { month: 'short' }).replace('.', '')}</b>}
                 <small>{formatarData(data, { month: 'short' }).replace('.', '')}</small>
               </span>
-              {feriado !== null && <i className="cal-feriado" title={feriado.nome} aria-hidden="true"><em>{feriado.curto}</em></i>}
+              {feriado !== null && <i className="cal-feriado" data-tipo={feriado.tipo} title={feriado.nome} aria-hidden="true"><em>{feriado.curto}</em></i>}
               <ChipJornada jornada={jornada} as="strong" />
               <small>
                 {jornada.trabalha && jornada.inicio && jornada.fim
@@ -3508,6 +3519,20 @@ export function EmployeeApp() {
     const intervalo = window.setInterval(carregar, 60 * 60 * 1000);
     return () => { cancelado = true; window.clearInterval(intervalo); };
   }, []);
+  /** FERIADOS-API-1 — feriados: reserva local já na primeira tela; BrasilAPI (cache de 30 dias) completa depois. */
+  const anoDeHojeApp = Number(dataHoje.slice(0, 4));
+  const [feriadosDaApi, setFeriadosDaApi] = useState<Record<number, Awaited<ReturnType<typeof obterFeriadosDaApi>>>>({});
+  useEffect(() => {
+    let cancelado = false;
+    for (const ano of [anoDeHojeApp - 1, anoDeHojeApp, anoDeHojeApp + 1]) {
+      void obterFeriadosDaApi(ano).then((itens) => { if (!cancelado && itens) setFeriadosDaApi((atual) => ({ ...atual, [ano]: itens })); });
+    }
+    return () => { cancelado = true; };
+  }, [anoDeHojeApp]);
+  const tabelaFeriadosApp = useMemo(
+    () => ({ ...tabelaDeReserva(2024, 2035), ...montarFeriados([anoDeHojeApp - 1, anoDeHojeApp, anoDeHojeApp + 1], feriadosDaApi) }),
+    [anoDeHojeApp, feriadosDaApi],
+  );
   const [recargaVisaoCoordenacao, setRecargaVisaoCoordenacao] = useState(0);
   /** VISAO-COORDENADOR-APP-1 — equipes 6x1 e Plantões administrados, com a escala do mês. */
   const [estruturaCoordenacaoApp, setEstruturaCoordenacaoApp] = useState<{
@@ -5518,6 +5543,7 @@ export function EmployeeApp() {
   const tituloEquipeEscalada = tituloEquipeConsultada(dataConsultaEquipe, dataHoje);
 
   return (
+    <FeriadosContext.Provider value={tabelaFeriadosApp}>
     <AppFrame
       produto="app"
       usuario={usuario}
@@ -7162,5 +7188,6 @@ export function EmployeeApp() {
         />
       )}
     </AppFrame>
+    </FeriadosContext.Provider>
   );
 }

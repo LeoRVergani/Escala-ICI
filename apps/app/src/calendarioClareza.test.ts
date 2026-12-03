@@ -1,20 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ehInicioDeMes, faixaDoMes, feriadoNacional, textoPeriodoEscala } from './calendarioClareza';
-
-describe('CALENDARIO-CLAREZA-1 — feriados nacionais de data fixa', () => {
-  it('reconhece Natal e Ano Novo (os da escala de fim de ano) e o Dia da Consciência Negra', () => {
-    expect(feriadoNacional('2026-12-25')).toEqual({ nome: 'Natal', curto: 'Natal' });
-    expect(feriadoNacional('2027-01-01')).toEqual({ nome: 'Ano Novo', curto: 'Ano Novo' });
-    expect(feriadoNacional('2026-11-20')?.nome).toBe('Consciência Negra');
-  });
-
-  it('véspera de Natal, 31/12 e dias comuns não são feriado; datas malformadas também não', () => {
-    for (const data of ['2026-12-24', '2026-12-31', '2027-01-02', '2026-12-02', '25/12/2026', '', '2026-12-2']) {
-      expect(feriadoNacional(data), data).toBeNull();
-    }
-  });
-});
+import { ehInicioDeMes, faixaDoMes, textoPeriodoEscala } from './calendarioClareza';
 
 describe('CALENDARIO-CLAREZA-1 — onde o mês aparece escrito e como o ciclo vira de mês', () => {
   const ciclo = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'];

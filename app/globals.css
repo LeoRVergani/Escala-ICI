@@ -11091,5 +11091,18 @@ button.soc-import-review-alerts-more:hover { text-decoration: underline; }
   .calendar-grid .cal-feriado em { display: none; }
   .calendar-grid .cal-mes { margin-left: 2px; padding: 0 3px; font-size: 8px; }
 }
+/* FERIADOS-API-1 — data comemorativa / ponto facultativo: número normal e rótulo âmbar (só feriado de verdade fica vermelho). */
+.calendar-grid .cal-feriado[data-tipo="facultativo"]::before { background: var(--warning); }
+.calendar-grid .cal-feriado[data-tipo="facultativo"] em { color: var(--warning); }
+.selected-day-date .selected-day-feriado {
+  display: block;
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.selected-day-date .selected-day-feriado[data-tipo="facultativo"] { color: var(--warning); }
 .schedule-period-line { color: var(--muted); font-size: 12px; line-height: 1.45; }
 .schedule-period-line strong { color: var(--text); font-weight: 800; }

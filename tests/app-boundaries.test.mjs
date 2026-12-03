@@ -1798,17 +1798,45 @@ test('CALENDARIO-CLAREZA-1 — o calendário mostra ciclo, mês, faixa por mês 
   assert.match(app, /`mes-\$\{faixaDoMes\(datas, data\)\}`/u);
   assert.match(app, /mostraMes \? 'novo-mes' : ''/u);
   assert.match(app, /<b className="cal-mes">/u);
-  assert.match(app, /<i className="cal-feriado" title=\{feriado\.nome\} aria-hidden="true">/u);
-  assert.match(app, /feriado: \$\{feriado\.nome\}/u);
+  assert.match(app, /<i className="cal-feriado" data-tipo=\{feriado\.tipo\} title=\{feriado\.nome\} aria-hidden="true">/u);
+  assert.match(app, /'feriado' : 'data comemorativa'\}: \$\{feriado\.nome\}/u);
   // o título mostra o ciclo e, se parcial, o que está publicado; o topo mostra o período
   assert.match(app, /className="schedule-period-line"/u);
   assert.match(app, /textoPeriodoEscala\(competenciaOperacional\(escalaDaCompetenciaAtual\.periodoFim\)/u);
   assert.match(app, /competencia=\{cicloAtualApp === null/u);
   // a lógica é pura (sem React nem Firebase) e a regra de feriado da escala NÃO mora aqui
   assert.doesNotMatch(logica, /from 'react'|firebase|localStorage/u);
-  assert.doesNotMatch(logica, /codigoDeFolga|FERIADOS_FIXOS/u);
+  assert.doesNotMatch(logica, /codigoDeFolga|FERIADOS_FIXOS|feriadoNacional/u);
   // CSS: bloco novo no fim do arquivo, com a versão estreita só com o pontinho
   const bloco = css.slice(css.indexOf('CALENDARIO-CLAREZA-1'));
   assert.match(bloco, /\.calendar-grid > button\.mes-b:not\(\.today\):not\(\.selected\)/u);
   assert.match(bloco, /@media \(max-width: 640px\)[\s\S]*\.cal-feriado em \{ display: none; \}/u);
+});
+
+test('FERIADOS-API-1 — feriados vêm da BrasilAPI (sem chave) com reserva offline, só como RÓTULO: não decidem folga nem escala', async () => {
+  const [app, feriados, css, parser] = await Promise.all([
+    ler('apps/app/src/EmployeeApp.tsx'),
+    ler('apps/app/src/feriados.ts'),
+    ler('app/globals.css'),
+    ler('packages/contrato/src/parserMatrizTurnos.ts'),
+  ]);
+  // busca direto do aparelho, sem chave, com cache e prazo; falha vira null
+  assert.match(feriados, /https:\/\/brasilapi\.com\.br\/api\/feriados\/v1\//u);
+  assert.doesNotMatch(feriados, /api[_-]?key|apikey|Authorization|Bearer/iu);
+  assert.match(feriados, /localStorage/u);
+  assert.match(feriados, /AbortController/u);
+  assert.doesNotMatch(feriados, /firebase|from 'react'/u);
+  // a reserva tem Paraná e Curitiba, que a BrasilAPI não traz
+  assert.match(feriados, /'12-19'/u);
+  assert.match(feriados, /'09-08'/u);
+  // o App usa a tabela por contexto, na grade e no detalhe do dia
+  assert.match(app, /createContext<TabelaFeriados>\(tabelaDeReserva\(/u);
+  assert.match(app, /<FeriadosContext\.Provider value=\{tabelaFeriadosApp\}>/u);
+  assert.match(app, /feriadoDoDia\(tabelaFeriados, data\)/u);
+  assert.match(app, /className="selected-day-feriado"/u);
+  assert.match(app, /obterFeriadosDaApi\(ano\)/u);
+  // o rótulo NUNCA entra na regra de folga: nem o parser nem a escala importam `feriados.ts`
+  assert.doesNotMatch(parser, /feriados\.js|brasilapi/iu);
+  assert.doesNotMatch(app, /feriadoDoDia\([^)]*\)[^;\n]*(codigoDeFolga|catalogo|jornada)/u);
+  assert.match(css, /\.cal-feriado\[data-tipo="facultativo"\]/u);
 });

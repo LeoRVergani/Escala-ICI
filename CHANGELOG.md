@@ -12,6 +12,13 @@ O Dashboard tem a sua própria versão: veja `CHANGELOG-DASHBOARD.md`. O App con
 ao voltar para a tela e a cada 15 minutos; se a versão publicada for outra,
 mostra **"Nova versão disponível · Atualizar"**.
 
+## 3.14.0 — feriados no calendário via BrasilAPI (sem chave), com reserva offline e Paraná/Curitiba (patch 0119)
+- **BrasilAPI** (`brasilapi.com.br/api/feriados/v1/{ano}`, gratuita e sem chave): o App busca os feriados direto do aparelho, guarda no aparelho por 30 dias e, se falhar (sem internet, API fora do ar, prazo de 6 s), segue sem erro — mesmo padrão da previsão do tempo.
+- **Reserva que funciona sem internet:** nacionais de data fixa + os que dependem da Páscoa (Sexta-feira Santa, Carnaval, Páscoa, Corpus Christi, calculados) + **Paraná e Curitiba**, que a BrasilAPI não traz: 19/12 (Emancipação do Paraná), 08/09 (N. Sra. da Luz dos Pinhais) e 29/03 (aniversário de Curitiba). A API só acrescenta datas novas; nunca tira nada da reserva.
+- **Feriado × data comemorativa:** feriado fica com número vermelho e pontinho vermelho; ponto facultativo/data comemorativa (Carnaval, Páscoa, Corpus Christi, 29/03) fica com pontinho e nome em âmbar, sem pintar o número. O painel do dia selecionado mostra "Feriado nacional · Natal" ou "Data comemorativa · Carnaval".
+- **Só rótulo:** nada disso decide FOLGA ou escala. A folga nos feriados continua vindo do arquivo da escala (coluna "Feriado") e de Natal/Ano Novo na importação (3.12.7). Para trocar a cidade/estado, ver `LOCAL_FERIADOS` e `LOCAIS` em `apps/app/src/feriados.ts` (confirmar com o RH quais feriados locais o SOC segue).
+- Lógica em `apps/app/src/feriados.ts`, com testes. O mapa de feriados antigo saiu de `calendarioClareza.ts`.
+
 ## 3.13.0 — calendário mais claro: ciclo do ponto, mês escrito, faixa de cor por mês e nome do feriado (patch 0118)
 - **Título do mês:** abaixo de "Janeiro de 2027" aparece "Ciclo do ponto 16/12 a 16/01". Quando a escala publicada cobre só parte do ciclo, diz também o que está publicado ("publicado 19/12 a 03/01"), para não parecer que a escala está completa.
 - **Mês escrito onde começa:** o primeiro dia mostrado e o dia 1 levam uma etiqueta ("17 NOV", "1 DEZ", "19 DEZ", "1 JAN"), e os dias do mês seguinte têm um fundo levemente azulado. Como o ciclo do RH cruza dois meses, fica claro onde vira (31/12 → 01/01).

@@ -2,34 +2,9 @@ import { periodoDoPonto } from '@escala-ici/contrato';
 
 /**
  * CALENDARIO-CLAREZA-1 — pequenas regras puras que deixam o calendário do App mais fácil de entender:
- * o período do ciclo do ponto ("16/12 a 16/01"), o mês de cada dia (o ciclo cruza dois meses) e o nome dos feriados
- * nacionais de data fixa. Nada aqui muda a escala: é só como ela é mostrada.
+ * o período do ciclo do ponto ("16/12 a 16/01") e o mês de cada dia (o ciclo cruza dois meses). Os feriados moram em
+ * `feriados.ts`. Nada aqui muda a escala: é só como ela é mostrada.
  */
-
-export interface FeriadoNacional {
-  nome: string;
-  /** Rótulo curto para caber na célula do calendário. */
-  curto: string;
-}
-
-/** Feriados nacionais de data fixa (mês-dia). Os móveis (Carnaval, Páscoa…) não entram: não dá para saber só pela data. */
-const FERIADOS_NACIONAIS_FIXOS: Record<string, FeriadoNacional> = {
-  '01-01': { nome: 'Ano Novo', curto: 'Ano Novo' },
-  '04-21': { nome: 'Tiradentes', curto: 'Tiradentes' },
-  '05-01': { nome: 'Dia do Trabalho', curto: 'Trabalho' },
-  '09-07': { nome: 'Independência', curto: 'Independ.' },
-  '10-12': { nome: 'Nossa Senhora Aparecida', curto: 'Aparecida' },
-  '11-02': { nome: 'Finados', curto: 'Finados' },
-  '11-15': { nome: 'Proclamação da República', curto: 'República' },
-  '11-20': { nome: 'Consciência Negra', curto: 'Consc. Negra' },
-  '12-25': { nome: 'Natal', curto: 'Natal' },
-};
-
-/** O feriado nacional de data fixa que cai em `dataIso` (`AAAA-MM-DD`), ou `null`. */
-export function feriadoNacional(dataIso: string): FeriadoNacional | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(dataIso)) return null;
-  return FERIADOS_NACIONAIS_FIXOS[dataIso.slice(5)] ?? null;
-}
 
 /** `true` no primeiro dia mostrado e em todo dia cujo mês é diferente do dia anterior (é onde o mês aparece escrito). */
 export function ehInicioDeMes(datas: readonly string[], indice: number): boolean {
