@@ -210,6 +210,7 @@ import {
   temJornadaPublicada,
   temPlantaoPublicado,
 } from './operacoesApp';
+import { ehInicioDeMes, faixaDoMes, feriadoNacional, textoPeriodoEscala } from './calendarioClareza';
 import { InformacoesParaVoce } from './informacoes/InformacoesParaVoce';
 import { RecadosAviso, RecadosTela } from './recados/RecadosTela';
 import { useRecados } from './recados/useRecados';
@@ -1745,11 +1746,17 @@ function CalendarioEscala({
         {Array.from({ length: espacosIniciais }, (_, indice) => (
           <span className="calendar-blank" key={`blank-${indice}`} aria-hidden="true" />
         ))}
-        {datas.map((data) => {
+        {datas.map((data, indice) => {
           const jornada = resolverJornadaDia(escala, catalogo, data);
+          // CALENDARIO-CLAREZA-1 — mês escrito onde ele começa, faixa de cor por mês e nome do feriado.
+          const feriado = feriadoNacional(data);
+          const mostraMes = ehInicioDeMes(datas, indice);
           const classes = [
             data === dataHoje ? 'today' : '',
             data === dataSelecionada ? 'selected' : '',
+            `mes-${faixaDoMes(datas, data)}`,
+            mostraMes ? 'novo-mes' : '',
+            feriado !== null ? 'feriado' : '',
           ].filter(Boolean).join(' ');
           return (
             <button
@@ -1762,12 +1769,14 @@ function CalendarioEscala({
                 weekday: 'long',
                 day: '2-digit',
                 month: 'long',
-              })}: ${jornada.descricao}`}
+              })}: ${jornada.descricao}${feriado !== null ? ` · feriado: ${feriado.nome}` : ''}`}
             >
               <span>
                 {formatarData(data, { day: 'numeric' })}
+                {mostraMes && <b className="cal-mes">{formatarData(data, { month: 'short' }).replace('.', '')}</b>}
                 <small>{formatarData(data, { month: 'short' }).replace('.', '')}</small>
               </span>
+              {feriado !== null && <i className="cal-feriado" title={feriado.nome} aria-hidden="true"><em>{feriado.curto}</em></i>}
               <ChipJornada jornada={jornada} as="strong" />
               <small>
                 {jornada.trabalha && jornada.inicio && jornada.fim
@@ -5479,6 +5488,11 @@ export function EmployeeApp() {
    * calendário está mostrando (setas ‹ ›), não só a de hoje.
    */
   const escalaDosCards = escalaDaCompetenciaAtual ?? minhaEscala;
+  // CALENDARIO-CLAREZA-1 — "Ciclo do ponto 16/12 a 16/01 · publicado 19/12 a 03/01" sob o título do mês.
+  const periodoTextoEscala = escalaDaCompetenciaAtual
+    ? textoPeriodoEscala(competenciaOperacional(escalaDaCompetenciaAtual.periodoFim), escalaDaCompetenciaAtual.periodoInicio, escalaDaCompetenciaAtual.periodoFim)
+    : null;
+  const cicloAtualApp = periodoDoPonto(competenciaAtiva);
   const totaisDosCards = escalaDosCards ? calcularTotais(escalaDosCards.dias, catalogo) : null;
   const datasCompetenciaEscala = escalaDaCompetenciaAtual
     ? diasCivisNoPeriodo(escalaDaCompetenciaAtual.periodoInicio, escalaDaCompetenciaAtual.periodoFim)
@@ -5507,7 +5521,9 @@ export function EmployeeApp() {
     <AppFrame
       produto="app"
       usuario={usuario}
-      competencia={formatarCompetencia(competenciaAtiva)}
+      competencia={cicloAtualApp === null
+        ? formatarCompetencia(competenciaAtiva)
+        : `${formatarCompetencia(competenciaAtiva)} · ${textoPeriodoEscala(competenciaAtiva, cicloAtualApp.periodoInicio, cicloAtualApp.periodoFim).ciclo}`}
       itens={navegacaoApp}
       ativo={tela}
       onNavegar={(id) => setTela(id as Tela)}
@@ -6026,6 +6042,12 @@ export function EmployeeApp() {
                             <ChevronRight size={18} />
                           </button>
                         </div>
+                        {periodoTextoEscala !== null && (
+                          <p className="schedule-period-line">
+                            Ciclo do ponto <strong>{periodoTextoEscala.ciclo}</strong>
+                            {periodoTextoEscala.publicado !== null && <> · publicado <strong>{periodoTextoEscala.publicado}</strong></>}
+                          </p>
+                        )}
                         <p>{minhaEscala?.turnoPadrao} · {minhaEscala?.login}</p>
                       </>
                     )}

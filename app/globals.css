@@ -11032,3 +11032,64 @@ button.soc-import-review-alerts-more:hover { text-decoration: underline; }
   .inv-datas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .inv-topo p { display: none; }
 }
+
+/* =====================================================================
+ * CALENDARIO-CLAREZA-1 — calendário do App mais fácil de entender: o mês escrito onde começa, uma faixa de cor
+ * por mês (o ciclo do ponto cruza dois meses), o nome do feriado no dia e o período do ciclo sob o título.
+ * Só acrescenta: nenhuma regra antiga do calendário foi alterada.
+ * ===================================================================== */
+.calendar-grid > button { position: relative; }
+.calendar-grid > button.mes-b:not(.today):not(.selected) { background: color-mix(in srgb, var(--primary-bright) 7%, var(--surface)); }
+.calendar-grid > button.mes-b:not(.today):not(.selected):hover { background: color-mix(in srgb, var(--primary-bright) 12%, var(--surface)); }
+.calendar-grid .cal-mes {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary-bright);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.calendar-grid > button.feriado > span { color: var(--danger); }
+.calendar-grid .cal-feriado {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: calc(100% - 10px);
+  font-style: normal;
+  pointer-events: none;
+}
+.calendar-grid .cal-feriado::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.calendar-grid .cal-feriado em {
+  overflow: hidden;
+  color: var(--danger);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: .02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Na tela pequena a célula é estreita: fica só o pontinho vermelho (o nome está no detalhe do dia e no aria-label). */
+@media (max-width: 640px) {
+  .calendar-grid .cal-feriado { top: 3px; right: 3px; }
+  .calendar-grid .cal-feriado em { display: none; }
+  .calendar-grid .cal-mes { margin-left: 2px; padding: 0 3px; font-size: 8px; }
+}
+.schedule-period-line { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.schedule-period-line strong { color: var(--text); font-weight: 800; }

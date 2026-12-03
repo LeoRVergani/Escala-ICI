@@ -1791,3 +1791,24 @@ test('LOGIN-DIAGNOSTICO-VISUAL-1 — no celular o cartão de login e a linha de 
   assert.match(css, /\.login-card-wrap \{\s*flex: 0 0 auto;\s*display: flex;[\s\S]*?flex-direction: column;[\s\S]*?\}/u);
   assert.match(css, /\.login-diagnostico-sessao \{ width: min\(88vw, 420px\); max-width: 100%;/u);
 });
+
+test('CALENDARIO-CLAREZA-1 — o calendário mostra ciclo, mês, faixa por mês e feriado SEM mudar dados; o CSS só acrescenta', async () => {
+  const [app, css, logica] = await Promise.all([ler('apps/app/src/EmployeeApp.tsx'), ler('app/globals.css'), ler('apps/app/src/calendarioClareza.ts')]);
+  // as células recebem as marcas, o nome do feriado e o aria-label com o feriado
+  assert.match(app, /`mes-\$\{faixaDoMes\(datas, data\)\}`/u);
+  assert.match(app, /mostraMes \? 'novo-mes' : ''/u);
+  assert.match(app, /<b className="cal-mes">/u);
+  assert.match(app, /<i className="cal-feriado" title=\{feriado\.nome\} aria-hidden="true">/u);
+  assert.match(app, /feriado: \$\{feriado\.nome\}/u);
+  // o título mostra o ciclo e, se parcial, o que está publicado; o topo mostra o período
+  assert.match(app, /className="schedule-period-line"/u);
+  assert.match(app, /textoPeriodoEscala\(competenciaOperacional\(escalaDaCompetenciaAtual\.periodoFim\)/u);
+  assert.match(app, /competencia=\{cicloAtualApp === null/u);
+  // a lógica é pura (sem React nem Firebase) e a regra de feriado da escala NÃO mora aqui
+  assert.doesNotMatch(logica, /from 'react'|firebase|localStorage/u);
+  assert.doesNotMatch(logica, /codigoDeFolga|FERIADOS_FIXOS/u);
+  // CSS: bloco novo no fim do arquivo, com a versão estreita só com o pontinho
+  const bloco = css.slice(css.indexOf('CALENDARIO-CLAREZA-1'));
+  assert.match(bloco, /\.calendar-grid > button\.mes-b:not\(\.today\):not\(\.selected\)/u);
+  assert.match(bloco, /@media \(max-width: 640px\)[\s\S]*\.cal-feriado em \{ display: none; \}/u);
+});

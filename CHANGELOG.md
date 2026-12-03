@@ -12,6 +12,13 @@ O Dashboard tem a sua própria versão: veja `CHANGELOG-DASHBOARD.md`. O App con
 ao voltar para a tela e a cada 15 minutos; se a versão publicada for outra,
 mostra **"Nova versão disponível · Atualizar"**.
 
+## 3.13.0 — calendário mais claro: ciclo do ponto, mês escrito, faixa de cor por mês e nome do feriado (patch 0118)
+- **Título do mês:** abaixo de "Janeiro de 2027" aparece "Ciclo do ponto 16/12 a 16/01". Quando a escala publicada cobre só parte do ciclo, diz também o que está publicado ("publicado 19/12 a 03/01"), para não parecer que a escala está completa.
+- **Mês escrito onde começa:** o primeiro dia mostrado e o dia 1 levam uma etiqueta ("17 NOV", "1 DEZ", "19 DEZ", "1 JAN"), e os dias do mês seguinte têm um fundo levemente azulado. Como o ciclo do RH cruza dois meses, fica claro onde vira (31/12 → 01/01).
+- **Feriados:** Natal, Ano Novo e os demais feriados nacionais de data fixa aparecem com o número em vermelho e um pontinho; no desktop também o nome ("Natal"). No celular fica o pontinho, e o nome vai no leitor de tela.
+- **Topo "Competência":** passa a mostrar o período junto ("Dezembro de 2026 · 17/11 a 15/12").
+- Só muda como a escala é mostrada: nenhuma regra, dado ou código de turno foi alterado. Lógica em `apps/app/src/calendarioClareza.ts`, com testes.
+
 ## 3.12.8 — correção: a tela de login no celular não "quebra" mais quando mostra o aviso "Última abertura…" (patch 0117)
 - Quando a última abertura do App terminava mal (ex.: "a conexão demorou demais"), a tela de login mostra uma linha de diagnóstico. No celular essa linha ficava **ao lado** do cartão
   (os dois no mesmo contêiner, em linha) e espremia o cartão para a esquerda, com os textos quebrando em várias linhas. Vinha desde a 3.7.2.
