@@ -1864,3 +1864,17 @@ test('ALERTA-CALENDARIO-1 — o calendário do App marca os dias com alerta usan
   assert.match(bloco, /\.calendar-grid > button\.com-alerta \{ outline: 2px solid var\(--danger\)/u);
 });
 
+test('TROCA-COMPETENCIA-1 — a troca com colega enxerga os dias da competência seguinte, grava na competência do dia e é acompanhada em todas', async () => {
+  const [app, modulo] = await Promise.all([ler('apps/app/src/EmployeeApp.tsx'), ler('apps/app/src/trocasCompetencia.ts')]);
+  // a lista de dias do assistente usa a escala MESCLADA (todas as competências), não só a de hoje
+  assert.match(app, /<AssistenteNovaTroca[\s\S]*?minhaEscala=\{escalaVisivelApp\}/u);
+  assert.doesNotMatch(app, /<AssistenteNovaTroca[\s\S]*?minhaEscala=\{minhaEscala\}/u);
+  // o envio grava na competência do DIA trocado
+  assert.match(app, /competencia: competenciaDoDiaNasEscalas\(escalasDoUsuario, data\) \?\? competenciaAtiva/u);
+  // as trocas são acompanhadas em cada competência da janela (Dezembro e Janeiro), não só na ativa
+  assert.match(app, /\[\.\.\.new Set\(\[competenciaAtiva, \.\.\.janelaCompetenciasApp\]\)\]\.map\(\(competenciaDaTroca\) => observarTrocasDoUsuario\(/u);
+  assert.match(app, /juntarTrocasDasCompetencias\(trocasPorCompetencia\)/u);
+  // lógica pura
+  assert.doesNotMatch(modulo, /firebase|from 'react'|localStorage/u);
+});
+

@@ -12,6 +12,13 @@ O Dashboard tem a sua própria versão: veja `CHANGELOG-DASHBOARD.md`. O App con
 ao voltar para a tela e a cada 15 minutos; se a versão publicada for outra,
 mostra **"Nova versão disponível · Atualizar"**.
 
+## 3.15.1 — correção: a troca com colega agora enxerga os dias de Janeiro (a lista parava em 15/12) (patch 0121)
+- **Sintoma:** em Trocas → Nova solicitação → "Escolha o seu dia", a lista só ia até 15/12, mesmo com Janeiro (16/12 a 16/01) já publicado. Não dava para trocar nenhum dia de 16/12 em diante.
+- **Causa:** a lista usava só a escala do período de hoje (Dezembro). Os dias do período seguinte, que já é outro documento, ficavam de fora.
+- **Correção:** a lista passa a usar as escalas de todos os períodos publicados (Dezembro e Janeiro).
+- **Junto, para a troca funcionar de ponta a ponta:** (1) o pedido é gravado na competência do **dia trocado** (um dia de 19/12 vai para Janeiro, mesmo com a tela em Dezembro); sem isso o App procurava a escala de Dezembro e dava erro; (2) o App passa a acompanhar as trocas de **todas** as competências da janela, para o pedido de um dia de Janeiro aparecer para quem pediu e para o colega.
+- Não muda regra de troca, validação nem aprovação. Lógica em `apps/app/src/trocasCompetencia.ts`, com testes.
+
 ## 3.15.0 — alertas no calendário: borda vermelha e ⚠ no dia com 7º dia seguido, descanso curto e demais regras (patch 0120)
 - No **calendário** do App, o dia que tem alerta ganha **borda vermelha** e um **⚠** no canto. No **painel do dia** (ao tocar no dia) aparece o quadro "Alerta neste dia" com o texto, por exemplo: "Você trabalha 7 dias seguidos — o máximo é 6" ou "Você tem só 24 h de descanso depois da folga, antes do dia 03/01 — o mínimo é 35 h".
 - **Mesmas regras do Dashboard**, pelo mesmo motor: 7º dia seguido de trabalho (marca o 7º dia), interjornada de 11 h, descanso de 35 h depois de folga (DSR 24 h + 11 h) e as **regras da empresa** que o administrador ligar. Nenhum número foi copiado para o App: se o administrador mudar uma regra, o calendário acompanha.

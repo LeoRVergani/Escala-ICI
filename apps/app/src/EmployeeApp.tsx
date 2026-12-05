@@ -213,6 +213,7 @@ import {
 } from './operacoesApp';
 import { ehInicioDeMes, faixaDoMes, textoPeriodoEscala } from './calendarioClareza';
 import { feriadoDoDia, montarFeriados, obterFeriadosDaApi, tabelaDeReserva, type TabelaFeriados } from './feriados';
+import { competenciaDoDiaNasEscalas, juntarTrocasDasCompetencias } from './trocasCompetencia';
 import { CONTEXTO_ALERTAS_PADRAO, problemasDaEscalaPorDia, regrasEmVigorDoApp, type ContextoAlertasCalendario } from './alertasDoCalendario';
 import { observarRegrasEscala } from '@/lib/firebase/regrasEscalaRepository';
 import type { RegraEscalaSalva } from '@/lib/regrasPersistencia';
@@ -3975,13 +3976,20 @@ export function EmployeeApp() {
       },
       (falha) => { if (!ehErroEncerramentoFirestore(falha)) setErro(mensagemErroFirebase(falha, 'Não foi possível acompanhar as atualizações.', ambienteFirebaseAtual)); },
     );
-    const cancelarTrocas = observarTrocasDoUsuario(
+    // TROCA-COMPETENCIA-1 — uma troca vive na competência do dia trocado: acompanha todas as da janela (Dezembro E Janeiro),
+    // não só a que a tela está mostrando; senão o pedido de um dia de Janeiro não aparece para quem pediu nem para o colega.
+    const trocasPorCompetencia: Record<string, SolicitacaoTrocaReal[]> = {};
+    const cancelarTrocasPorCompetencia = [...new Set([competenciaAtiva, ...janelaCompetenciasApp])].map((competenciaDaTroca) => observarTrocasDoUsuario(
       equipeUsuario,
-      competenciaAtiva,
+      competenciaDaTroca,
       loginUsuario,
-      setTrocas,
+      (lista) => {
+        trocasPorCompetencia[competenciaDaTroca] = lista;
+        setTrocas(juntarTrocasDasCompetencias(trocasPorCompetencia));
+      },
       (falha) => { if (!ehErroEncerramentoFirestore(falha)) setErroTroca(mensagemErroFirebase(falha, 'Não foi possível acompanhar as trocas de escala.', ambienteFirebaseAtual)); },
-    );
+    ));
+    const cancelarTrocas = () => cancelarTrocasPorCompetencia.forEach((parar) => parar());
     const cancelarNotificacoesTroca = observarNotificacoesTroca(
       loginUsuario,
       setNotificacoesTroca,
@@ -5254,7 +5262,8 @@ export function EmployeeApp() {
     try {
       await criarSolicitacaoTroca({
         equipeId: usuario.equipeId,
-        competencia: competenciaAtiva,
+        // TROCA-COMPETENCIA-1 — a competência do DIA (Janeiro para 16/12 em diante), não a que a tela mostra.
+        competencia: competenciaDoDiaNasEscalas(escalasDoUsuario, data) ?? competenciaAtiva,
         data,
         solicitante: { login: usuario.login, nome: usuario.nome, ativo: usuario.ativo },
         destinatario: { login: destinatario.login, nome: destinatario.nome, ativo: destinatario.ativo },
@@ -7129,7 +7138,7 @@ export function EmployeeApp() {
         <AssistenteNovaTroca
           estado={assistenteTroca}
           datas={datas}
-          minhaEscala={minhaEscala}
+          minhaEscala={escalaVisivelApp}
           documentos={documentos}
           usuarios={usuarios}
           usuario={usuario}
