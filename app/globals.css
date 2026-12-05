@@ -11106,3 +11106,36 @@ button.soc-import-review-alerts-more:hover { text-decoration: underline; }
 .selected-day-date .selected-day-feriado[data-tipo="facultativo"] { color: var(--warning); }
 .schedule-period-line { color: var(--muted); font-size: 12px; line-height: 1.45; }
 .schedule-period-line strong { color: var(--text); font-weight: 800; }
+
+/* ALERTA-CALENDARIO-1 — dia com alerta de regra (7º dia seguido, descanso de 11 h / 35 h, regras da empresa):
+   borda vermelha na célula + ⚠, e o texto do alerta no painel do dia. Outline, para não brigar com "hoje" e "selecionado". */
+.calendar-grid > button.com-alerta { outline: 2px solid var(--danger); outline-offset: -2px; }
+.calendar-grid > button.com-alerta[data-alerta="INFO"] { outline-color: var(--primary-bright); }
+.calendar-grid .cal-alerta {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  color: var(--danger);
+  pointer-events: none;
+}
+.calendar-grid > button.com-alerta[data-alerta="INFO"] .cal-alerta { color: var(--primary-bright); }
+.selected-day-alerta {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.selected-day-alerta[data-alerta="INFO"] { border-color: var(--primary-bright); background: color-mix(in srgb, var(--primary-bright) 9%, var(--surface)); }
+.selected-day-alerta > svg { flex: 0 0 auto; margin-top: 1px; color: var(--danger); }
+.selected-day-alerta[data-alerta="INFO"] > svg { color: var(--primary-bright); }
+.selected-day-alerta strong { display: block; color: var(--danger); font-weight: 800; }
+.selected-day-alerta[data-alerta="INFO"] strong { color: var(--primary-bright); }
+.selected-day-alerta ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.selected-day-alerta li + li { margin-top: 3px; }

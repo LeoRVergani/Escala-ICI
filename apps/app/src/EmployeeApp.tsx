@@ -78,6 +78,7 @@ import {
   CloudMoon,
   CloudMoonRain,
   BellPlus,
+  TriangleAlert,
 } from 'lucide-react';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -212,9 +213,15 @@ import {
 } from './operacoesApp';
 import { ehInicioDeMes, faixaDoMes, textoPeriodoEscala } from './calendarioClareza';
 import { feriadoDoDia, montarFeriados, obterFeriadosDaApi, tabelaDeReserva, type TabelaFeriados } from './feriados';
+import { CONTEXTO_ALERTAS_PADRAO, problemasDaEscalaPorDia, regrasEmVigorDoApp, type ContextoAlertasCalendario } from './alertasDoCalendario';
+import { observarRegrasEscala } from '@/lib/firebase/regrasEscalaRepository';
+import type { RegraEscalaSalva } from '@/lib/regrasPersistencia';
 
 /** FERIADOS-API-1 — a tabela de feriados que o calendário usa (reserva sem internet + BrasilAPI quando responde). */
 const FeriadosContext = createContext<TabelaFeriados>(tabelaDeReserva(2024, 2035));
+
+/** ALERTA-CALENDARIO-1 — as regras da escala que o calendário usa para marcar os dias com alerta (mesmo motor do Dashboard). */
+const AlertasContext = createContext<ContextoAlertasCalendario>(CONTEXTO_ALERTAS_PADRAO);
 import { InformacoesParaVoce } from './informacoes/InformacoesParaVoce';
 import { RecadosAviso, RecadosTela } from './recados/RecadosTela';
 import { useRecados } from './recados/useRecados';
@@ -1619,6 +1626,11 @@ function DetalheDia({
   const ehFolgaTrocavel = diaEhFolgaTrocavel(escala?.dias[data]);
   const ehTrabalhoTrocavel = diaEhTrabalhoTrocavel(escala?.dias[data], catalogo);
   const feriado = feriadoDoDia(useContext(FeriadosContext), data);
+  const contextoAlertas = useContext(AlertasContext);
+  const problemaDoDia = useMemo(
+    () => problemasDaEscalaPorDia(escala, catalogo, contextoAlertas).get(data),
+    [escala, catalogo, contextoAlertas, data],
+  );
   return (
     <aside className="panel selected-day-card" aria-live="polite">
       <div className="selected-day-date">
@@ -1647,6 +1659,15 @@ function DetalheDia({
           ? `${jornada.periodo} · ${jornada.codigo}`
           : jornada.codigo || '—'}</b>
       </div>
+      {problemaDoDia !== undefined && (
+        <div className="selected-day-alerta" data-alerta={problemaDoDia.gravidade} role="note">
+          <TriangleAlert size={17} strokeWidth={2.4} aria-hidden="true" />
+          <div>
+            <strong>{problemaDoDia.mensagens.length === 1 ? 'Alerta neste dia' : `${problemaDoDia.mensagens.length} alertas neste dia`}</strong>
+            <ul>{problemaDoDia.mensagens.map((mensagem) => <li key={mensagem}>{mensagem}</li>)}</ul>
+          </div>
+        </div>
+      )}
       <div className="selected-day-facts">
         <div>
           <Clock3 />
@@ -1744,6 +1765,8 @@ function CalendarioEscala({
   onSelecionar,
 }: VisualizacaoEscalaProps) {
   const tabelaFeriados = useContext(FeriadosContext);
+  const contextoAlertas = useContext(AlertasContext);
+  const problemasPorDia = useMemo(() => problemasDaEscalaPorDia(escala, catalogo, contextoAlertas), [escala, catalogo, contextoAlertas]);
   const espacosIniciais = datas[0] ? diaSemanaEscalaCivil(datas[0]) : 0;
   const espacosFinais = (7 - ((espacosIniciais + datas.length) % 7)) % 7;
 
@@ -1762,25 +1785,29 @@ function CalendarioEscala({
           // CALENDARIO-CLAREZA-1 — mês escrito onde ele começa, faixa de cor por mês e nome do feriado.
           const feriado = feriadoDoDia(tabelaFeriados, data);
           const mostraMes = ehInicioDeMes(datas, indice);
+          const problema = problemasPorDia.get(data);
           const classes = [
             data === dataHoje ? 'today' : '',
             data === dataSelecionada ? 'selected' : '',
             `mes-${faixaDoMes(datas, data)}`,
             mostraMes ? 'novo-mes' : '',
             feriado !== null ? feriado.tipo : '',
+            problema !== undefined ? 'com-alerta' : '',
           ].filter(Boolean).join(' ');
           return (
             <button
               key={data}
               type="button"
               className={classes}
+              data-alerta={problema?.gravidade}
+              title={problema !== undefined ? `Alerta: ${problema.mensagens.join(' · ')}` : undefined}
               onClick={() => onSelecionar(data)}
               aria-pressed={data === dataSelecionada}
               aria-label={`${formatarData(data, {
                 weekday: 'long',
                 day: '2-digit',
                 month: 'long',
-              })}: ${jornada.descricao}${feriado !== null ? ` · ${feriado.tipo === 'feriado' ? 'feriado' : 'data comemorativa'}: ${feriado.nome}` : ''}`}
+              })}: ${jornada.descricao}${feriado !== null ? ` · ${feriado.tipo === 'feriado' ? 'feriado' : 'data comemorativa'}: ${feriado.nome}` : ''}${problema !== undefined ? ` · alerta: ${problema.mensagens.join('; ')}` : ''}`}
             >
               <span>
                 {formatarData(data, { day: 'numeric' })}
@@ -1788,6 +1815,7 @@ function CalendarioEscala({
                 <small>{formatarData(data, { month: 'short' }).replace('.', '')}</small>
               </span>
               {feriado !== null && <i className="cal-feriado" data-tipo={feriado.tipo} title={feriado.nome} aria-hidden="true"><em>{feriado.curto}</em></i>}
+              {problema !== undefined && <TriangleAlert className="cal-alerta" size={12} strokeWidth={2.6} aria-hidden="true" />}
               <ChipJornada jornada={jornada} as="strong" />
               <small>
                 {jornada.trabalha && jornada.inicio && jornada.fim
@@ -3619,6 +3647,27 @@ export function EmployeeApp() {
   // INFORMACOES-DIA-1 — o que a liderança liberou para este colaborador ver (a consulta e as Rules só entregam as dele).
   const { informacoes: informacoesLiberadasApp } = useInformacoesDoColaborador({ login: loginUsuario, desdeIso: dataHoje, listenersLiberados });
   const informacoesParaVoceApp = loginUsuario === null ? [] : paraOColaborador(informacoesLiberadasApp, loginUsuario, dataHoje);
+  /**
+   * ALERTA-CALENDARIO-1 — regras da empresa salvas pelo administrador (qualquer usuário logado LÊ; as legais ficam no código).
+   * Se a leitura falhar, o calendário segue só com as regras legais — sem erro na tela.
+   */
+  const [regrasSalvasApp, setRegrasSalvasApp] = useState<RegraEscalaSalva[]>([]);
+  useEffect(() => {
+    if (!listenersLiberados) return undefined;
+    try {
+      return observarRegrasEscala((regras) => setRegrasSalvasApp(regras), () => setRegrasSalvasApp([]));
+    } catch {
+      return undefined;
+    }
+  }, [listenersLiberados]);
+  const contextoAlertasApp = useMemo<ContextoAlertasCalendario>(
+    () => ({
+      regras: regrasEmVigorDoApp(regrasSalvasApp),
+      meuLogin: loginUsuario,
+      nomePorLogin: Object.fromEntries(usuarios.map((pessoa) => [pessoa.login, pessoa.nome])),
+    }),
+    [regrasSalvasApp, loginUsuario, usuarios],
+  );
   // RECADOS-1 — recados da liderança que esperam a resposta deste colaborador (responde com um toque e some).
   /**
    * RECADOS-3 — o Plantão para onde posso mandar mensagem: o que está aberto, SE eu participo dele (as Regras só deixam
@@ -5544,6 +5593,7 @@ export function EmployeeApp() {
 
   return (
     <FeriadosContext.Provider value={tabelaFeriadosApp}>
+    <AlertasContext.Provider value={contextoAlertasApp}>
     <AppFrame
       produto="app"
       usuario={usuario}
@@ -7188,6 +7238,7 @@ export function EmployeeApp() {
         />
       )}
     </AppFrame>
+    </AlertasContext.Provider>
     </FeriadosContext.Provider>
   );
 }

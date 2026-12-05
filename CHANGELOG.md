@@ -12,6 +12,14 @@ O Dashboard tem a sua própria versão: veja `CHANGELOG-DASHBOARD.md`. O App con
 ao voltar para a tela e a cada 15 minutos; se a versão publicada for outra,
 mostra **"Nova versão disponível · Atualizar"**.
 
+## 3.15.0 — alertas no calendário: borda vermelha e ⚠ no dia com 7º dia seguido, descanso curto e demais regras (patch 0120)
+- No **calendário** do App, o dia que tem alerta ganha **borda vermelha** e um **⚠** no canto. No **painel do dia** (ao tocar no dia) aparece o quadro "Alerta neste dia" com o texto, por exemplo: "Você trabalha 7 dias seguidos — o máximo é 6" ou "Você tem só 24 h de descanso depois da folga, antes do dia 03/01 — o mínimo é 35 h".
+- **Mesmas regras do Dashboard**, pelo mesmo motor: 7º dia seguido de trabalho (marca o 7º dia), interjornada de 11 h, descanso de 35 h depois de folga (DSR 24 h + 11 h) e as **regras da empresa** que o administrador ligar. Nenhum número foi copiado para o App: se o administrador mudar uma regra, o calendário acompanha.
+- Cores: crítico e aviso em vermelho; informação em azul. A borda não esconde "hoje" nem "dia selecionado".
+- A liderança, ao olhar a escala de outra pessoa, vê o nome dela no texto; para o próprio colaborador o texto diz "Você".
+- Só mostra: não muda a escala, não bloqueia troca nem decide folga. Se a leitura das regras da empresa falhar, o calendário segue só com as regras legais, sem erro na tela.
+- Lógica em `apps/app/src/alertasDoCalendario.ts`, com testes (inclui prova de que marca exatamente os dias dos alertas legais do Dashboard).
+
 ## 3.14.0 — feriados no calendário via BrasilAPI (sem chave), com reserva offline e Paraná/Curitiba (patch 0119)
 - **BrasilAPI** (`brasilapi.com.br/api/feriados/v1/{ano}`, gratuita e sem chave): o App busca os feriados direto do aparelho, guarda no aparelho por 30 dias e, se falhar (sem internet, API fora do ar, prazo de 6 s), segue sem erro — mesmo padrão da previsão do tempo.
 - **Reserva que funciona sem internet:** nacionais de data fixa + os que dependem da Páscoa (Sexta-feira Santa, Carnaval, Páscoa, Corpus Christi, calculados) + **Paraná e Curitiba**, que a BrasilAPI não traz: 19/12 (Emancipação do Paraná), 08/09 (N. Sra. da Luz dos Pinhais) e 29/03 (aniversário de Curitiba). A API só acrescenta datas novas; nunca tira nada da reserva.

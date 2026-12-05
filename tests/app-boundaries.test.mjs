@@ -1840,3 +1840,27 @@ test('FERIADOS-API-1 — feriados vêm da BrasilAPI (sem chave) com reserva offl
   assert.doesNotMatch(app, /feriadoDoDia\([^)]*\)[^;\n]*(codigoDeFolga|catalogo|jornada)/u);
   assert.match(css, /\.cal-feriado\[data-tipo="facultativo"\]/u);
 });
+
+test('ALERTA-CALENDARIO-1 — o calendário do App marca os dias com alerta usando o MESMO motor de regras do Dashboard, só leitura', async () => {
+  const [app, modulo, css] = await Promise.all([ler('apps/app/src/EmployeeApp.tsx'), ler('apps/app/src/alertasDoCalendario.ts'), ler('app/globals.css')]);
+  // o motor é o do Dashboard (nenhum limite ou regra duplicada no App)
+  assert.match(modulo, /avaliarRegras/u);
+  assert.match(modulo, /REGRAS_PADRAO/u);
+  const codigoDoModulo = modulo.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '').replace(/'[^'\n]*'/gu, "''");
+  assert.doesNotMatch(codigoDoModulo, /LIMITE_DIAS|MINIMO_DESCANSO|\b(?:6|7|11|35)\b/u);
+  assert.doesNotMatch(modulo, /firebase|from 'react'|localStorage/u);
+  // as regras salvas só são LIDAS pelo App (nunca gravadas) e a falha não vira erro na tela
+  assert.match(app, /observarRegrasEscala\(/u);
+  assert.doesNotMatch(app, /salvarRegraEscala|alternarRegraEscala|excluirRegraEscala/u);
+  assert.match(app, /<AlertasContext\.Provider value=\{contextoAlertasApp\}>/u);
+  // a célula e o painel do dia mostram o alerta
+  assert.match(app, /problema !== undefined \? 'com-alerta' : ''/u);
+  assert.match(app, /data-alerta=\{problema\?\.gravidade\}/u);
+  assert.match(app, /className="selected-day-alerta"/u);
+  // o alerta é só rótulo: não entra em nenhuma decisão de troca, folga ou escala
+  assert.doesNotMatch(app, /problemaDoDia[^;\n]*(onSolicitarTroca|onTrocarFolga|diaEhFolgaTrocavel)/u);
+  // CSS: borda vermelha por outline (não briga com "hoje" e "selecionado")
+  const bloco = css.slice(css.indexOf('ALERTA-CALENDARIO-1'));
+  assert.match(bloco, /\.calendar-grid > button\.com-alerta \{ outline: 2px solid var\(--danger\)/u);
+});
+
