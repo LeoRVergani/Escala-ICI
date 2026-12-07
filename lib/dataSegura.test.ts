@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import { formatarDataHoraSafe, formatarDataSafe, formatarDiaTrocaSafe, toDateSafe } from './dataSegura';
 
@@ -107,5 +107,38 @@ describe('formatarDiaTrocaSafe', () => {
 
   it('nunca lança para entrada arbitrária', () => {
     expect(() => formatarDiaTrocaSafe('##inválido##')).not.toThrow();
+  });
+});
+
+/**
+ * FUSO-DIA-1 — o dia gravado ("AAAA-MM-DD") tem que aparecer como o MESMO dia em qualquer fuso. Antes, em São Paulo
+ * (UTC-3), a troca do dia 19/12 aparecia como "sex. 18 de dez." — o teste antigo rodava em UTC e não pegava.
+ */
+describe('dia puro (AAAA-MM-DD) não muda de dia por causa do fuso', () => {
+  const fusoOriginal = process.env.TZ;
+  afterAll(() => {
+    if (fusoOriginal === undefined) delete process.env.TZ;
+    else process.env.TZ = fusoOriginal;
+  });
+
+  for (const fuso of ['America/Sao_Paulo', 'America/Los_Angeles', 'UTC', 'Europe/Lisbon', 'Asia/Tokyo', 'Pacific/Auckland']) {
+    it(`2026-12-19 é sábado, 19 de dez em ${fuso}`, () => {
+      process.env.TZ = fuso;
+      expect(formatarDiaTrocaSafe('2026-12-19', { weekday: 'short' })).toBe('sáb.');
+      expect(formatarDiaTrocaSafe('2026-12-19', { day: '2-digit', month: 'short' })).toBe('19 de dez.');
+      expect(formatarDataSafe('2026-12-19')).toBe('19/12/2026');
+      expect(formatarDiaTrocaSafe('2027-01-01', { day: '2-digit', month: 'short' })).toBe('01 de jan.');
+    });
+  }
+
+  it('dia que não existe no calendário não vira outro dia: mostra o valor bruto', () => {
+    process.env.TZ = 'America/Sao_Paulo';
+    expect(formatarDiaTrocaSafe('2026-02-31')).toBe('2026-02-31');
+    expect(toDateSafe('2026-13-01')).toBeNull();
+  });
+
+  it('data-hora completa continua sendo um instante (não é afetada)', () => {
+    process.env.TZ = 'America/Sao_Paulo';
+    expect(toDateSafe('2026-12-19T00:00:00Z')?.toISOString()).toBe('2026-12-19T00:00:00.000Z');
   });
 });

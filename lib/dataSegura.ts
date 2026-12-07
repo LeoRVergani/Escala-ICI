@@ -77,6 +77,15 @@ export function toDateSafe(valor: unknown): Date | null {
     if (texto === '') {
       return null;
     }
+    // FUSO-DIA-1 — "2026-12-19" é um DIA do calendário, não um instante. `new Date('2026-12-19')` vale meia-noite UTC, que em
+    // São Paulo (UTC-3) é 18/12 às 21h: a troca do dia 19 aparecia como dia 18. Dia puro vira meio-dia LOCAL, então qualquer
+    // fuso formata o mesmo dia que foi gravado.
+    const diaPuro = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(texto);
+    if (diaPuro !== null) {
+      const [ano, mes, dia] = [Number(diaPuro[1]), Number(diaPuro[2]), Number(diaPuro[3])];
+      const local = new Date(ano, mes - 1, dia, 12, 0, 0, 0);
+      return local.getFullYear() === ano && local.getMonth() === mes - 1 && local.getDate() === dia ? local : null;
+    }
     const data = new Date(texto);
     return Number.isNaN(data.getTime()) ? null : data;
   }

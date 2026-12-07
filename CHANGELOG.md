@@ -12,6 +12,12 @@ O Dashboard tem a sua própria versão: veja `CHANGELOG-DASHBOARD.md`. O App con
 ao voltar para a tela e a cada 15 minutos; se a versão publicada for outra,
 mostra **"Nova versão disponível · Atualizar"**.
 
+## 3.15.2 — correção: a troca mostrava o dia anterior (19/12 aparecia como "sex 18 de dez") (patch 0122)
+- **Sintoma:** pedido de troca do **sábado 19/12** (Noite × Manhã) aparecia na lista e no detalhe como "Sex 18 de dez". Na criação da solicitação o dia estava certo. O pedido foi gravado com o dia certo; só a **exibição** estava errada.
+- **Causa:** o dia gravado ("2026-12-19") era lido como meia-noite UTC, que no fuso de Brasília (UTC-3) é 18/12 às 21h. Os testes rodam em UTC, por isso não pegavam.
+- **Correção:** dia puro (`AAAA-MM-DD`) agora é lido como meio-dia local e mostra o mesmo dia em qualquer fuso. Vale para a lista de trocas, o detalhe, a tela de decisão do coordenador e a troca de folga (`lib/dataSegura.ts`).
+- Testes novos rodam em 6 fusos (São Paulo, Los Angeles, UTC, Lisboa, Tóquio, Auckland) e foram conferidos falhando sem a correção.
+
 ## 3.15.1 — correção: a troca com colega agora enxerga os dias de Janeiro (a lista parava em 15/12) (patch 0121)
 - **Sintoma:** em Trocas → Nova solicitação → "Escolha o seu dia", a lista só ia até 15/12, mesmo com Janeiro (16/12 a 16/01) já publicado. Não dava para trocar nenhum dia de 16/12 em diante.
 - **Causa:** a lista usava só a escala do período de hoje (Dezembro). Os dias do período seguinte, que já é outro documento, ficavam de fora.
