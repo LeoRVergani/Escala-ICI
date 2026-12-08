@@ -15,6 +15,11 @@ Regra (versionamento semântico), a mesma do App (`CHANGELOG.md`):
 → sobe o App; mexeu nos dois → sobe os dois. Um teste de fronteira confere que o número do `package.json` é o da
 primeira seção deste arquivo (e do `CHANGELOG.md`, no caso do App).
 
+## 1.15.2 — correção: o coordenador não via a troca do dia 19/12 com Dezembro aberto (patch 0123)
+- **Sintoma:** o analista pedia a troca (Alexandre aceitava, "Aguardando gestor" no App), mas o Dashboard mostrava **Pendentes (0)** e nenhum aviso.
+- **Causa:** o pedido é gravado na competência do **dia trocado** (19/12 pertence a Janeiro, 16/12–16/01), e o Dashboard só acompanhava a competência aberta no seletor (Dezembro, 17/11–15/12).
+- **Correção:** a aba **Trocas** e o aviso "Precisa da sua atenção" acompanham a competência aberta, a seguinte e as de hoje. Pedido de outra competência mostra o mês embaixo da data; ao abrir, o detalhe avisa quando a escala não está carregada ("Alertas não conferidos aqui") em vez de calar. Aprovar e publicar já usava as escalas da própria troca.
+
 ## 1.15.1 — importação da matriz de fim de ano: Natal e Ano Novo são feriado; quem trabalha vira Hora Extra (patch 0116)
 - **25/12 e 01/01 são sempre feriado** na matriz "turno × data", mesmo sem "Feriado" no cabeçalho. Quem folga → **FOLGA**; quem trabalha → **Hora Extra (HE)** no turno em que trabalha
   (antes ficava com o turno normal). Os totais separam a HE dos dias trabalhados, como no Controle de Plantão. Reimporte a matriz por cima para aplicar.

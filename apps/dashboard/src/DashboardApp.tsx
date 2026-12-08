@@ -183,6 +183,7 @@ import {
   gestorRecusarTroca,
   observarTrocasDoGestor,
 } from '@/lib/firebase/trocasRepository';
+import { competenciasDeTrocasDoGestor, juntarTrocasDoGestor } from '@/lib/competenciasTrocas';
 import { sair } from '@/lib/firebase/authRepository';
 import { mensagemErroFirebase } from '@/lib/firebase/errors';
 import { ambienteFirebaseAtual } from '@/lib/firebase/shared';
@@ -2333,6 +2334,7 @@ function ModalEscalaPessoa({
 function ModalDetalheTrocaGestor({
   troca,
   alertasHipoteticos,
+  alertasConferidos,
   motivoRecusa,
   processando,
   erro,
@@ -2344,6 +2346,8 @@ function ModalDetalheTrocaGestor({
 }: {
   troca: SolicitacaoTrocaReal;
   alertasHipoteticos: AlertaEscala[];
+  /** false quando a escala dos dois não está carregada (troca de outra competência): não dá para conferir. */
+  alertasConferidos: boolean;
   motivoRecusa: string;
   processando: boolean;
   erro: string;
@@ -2422,6 +2426,13 @@ function ModalDetalheTrocaGestor({
         )}
 
         {troca.mensagemSolicitante && <p className="troca-mensagem">“{troca.mensagemSolicitante}”</p>}
+
+        {!alertasConferidos && (
+          <div className="alert warning">
+            <strong>Alertas não conferidos aqui</strong>
+            <p>Esta troca é de {formatarCompetencia(troca.competencia)}. Abra essa escala no seletor do topo para ver 7º dia seguido e descanso antes de aprovar.</p>
+          </div>
+        )}
 
         {alertasHipoteticos.length > 0 && (
           <div className="alert warning">
@@ -5371,13 +5382,26 @@ export function DashboardApp() {
     if (usuarioEfetivo === null || modoDemo) {
       return undefined;
     }
-    const cancelar = observarTrocasDoGestor(
+    // TROCA-GESTOR-COMPETENCIAS-1 — a troca mora na competência do DIA trocado: com Dezembro aberto,
+    // o pedido de 19/12 está em Janeiro. Escuta a aberta, a seguinte e as de hoje e junta tudo.
+    const competenciaAberta = contextoEscalaAtivo?.competencia ?? competenciaOperacionalHoje;
+    const porCompetencia: Record<string, SolicitacaoTrocaReal[]> = {};
+    const cancelar = competenciasDeTrocasDoGestor(competenciaAberta, competenciaOperacionalHoje).map((competencia) => observarTrocasDoGestor(
       usuarioEfetivo.equipeId,
-      contextoEscalaAtivo?.competencia ?? competenciaOperacionalHoje,
-      setTrocas,
-      (falha) => setErroTroca(mensagemErroFirebase(falha, 'Não foi possível acompanhar as trocas de escala.', ambienteFirebaseAtual)),
-    );
-    return cancelar;
+      competencia,
+      (lista) => {
+        porCompetencia[competencia] = lista;
+        setTrocas(juntarTrocasDoGestor(porCompetencia));
+      },
+      (falha) => {
+        if (competencia === competenciaAberta) {
+          setErroTroca(mensagemErroFirebase(falha, 'Não foi possível acompanhar as trocas de escala.', ambienteFirebaseAtual));
+        } else {
+          console.warn('[trocas-gestor] sem acesso às trocas de', competencia, falha.message);
+        }
+      },
+    ));
+    return () => cancelar.forEach((parar) => parar());
   }, [modoDemo, usuarioEfetivo, contextoEscalaAtivo, competenciaOperacionalHoje]);
 
   function reparsear(
@@ -6970,6 +6994,11 @@ export function DashboardApp() {
    * que a escrita de fato aplica. Retorna vazio se os dois colaboradores (ou
    * o dia da troca) não existirem mais na grade carregada agora.
    */
+  function trocaTemEscalaCarregada(troca: SolicitacaoTrocaReal): boolean {
+    return documentos.some((item) => item.login === troca.solicitanteLogin)
+      && (troca.tipo === 'FOLGA' || documentos.some((item) => item.login === troca.destinatarioLogin));
+  }
+
   function alertasHipoteticosTroca(troca: SolicitacaoTrocaReal): AlertaEscala[] {
     const docSolicitante = documentos.find((item) => item.login === troca.solicitanteLogin);
     const docDestinatario = documentos.find((item) => item.login === troca.destinatarioLogin);
@@ -11635,7 +11664,7 @@ export function DashboardApp() {
                           ? <><strong>Troca de folga</strong><small>sem colega</small></>
                           : <><strong>{troca.destinatarioNome}</strong><small>{troca.destinatarioLogin}</small></>}
                       </td>
-                      <td>{formatarDataCurta(troca.data)}{troca.tipo === 'FOLGA' && troca.dataTroca ? ` ⇄ ${formatarDataCurta(troca.dataTroca)}` : ''}</td>
+                      <td>{formatarDataCurta(troca.data)}{troca.tipo === 'FOLGA' && troca.dataTroca ? ` ⇄ ${formatarDataCurta(troca.dataTroca)}` : ''}{troca.competencia !== competenciaDashboard && <small>{formatarCompetencia(troca.competencia)}</small>}</td>
                       <td>
                         <span className="shift-chip" data-code={troca.turnoSolicitanteAntes || ''}>{troca.turnoSolicitanteAntes || '—'}</span>
                         {' ⇄ '}
@@ -13633,6 +13662,7 @@ export function DashboardApp() {
         <ModalDetalheTrocaGestor
           troca={trocaSelecionada}
           alertasHipoteticos={alertasHipoteticosTroca(trocaSelecionada)}
+          alertasConferidos={trocaTemEscalaCarregada(trocaSelecionada)}
           motivoRecusa={motivoRecusaTroca}
           processando={processandoTroca}
           erro={erroTroca}

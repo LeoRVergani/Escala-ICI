@@ -1878,3 +1878,14 @@ test('TROCA-COMPETENCIA-1 — a troca com colega enxerga os dias da competência
   assert.doesNotMatch(modulo, /firebase|from 'react'|localStorage/u);
 });
 
+
+test('TROCA-GESTOR-COMPETENCIAS-1 — o Dashboard acompanha as trocas da competência aberta, da seguinte e de hoje (a troca de 19/12 mora em Janeiro)', async () => {
+  const [dash, modulo] = await Promise.all([ler('apps/dashboard/src/DashboardApp.tsx'), ler('lib/competenciasTrocas.ts')]);
+  assert.match(dash, /competenciasDeTrocasDoGestor\(competenciaAberta, competenciaOperacionalHoje\)\.map\(/u);
+  assert.match(dash, /juntarTrocasDoGestor\(porCompetencia\)/u);
+  // nunca volta a escutar só a competência aberta
+  assert.doesNotMatch(dash, /observarTrocasDoGestor\(\s*usuarioEfetivo\.equipeId,\s*contextoEscalaAtivo\?\.competencia \?\? competenciaOperacionalHoje,\s*setTrocas/u);
+  // sem a escala carregada, o detalhe avisa em vez de calar
+  assert.match(dash, /alertasConferidos=\{trocaTemEscalaCarregada\(trocaSelecionada\)\}/u);
+  assert.doesNotMatch(modulo, /firebase|from 'react'|localStorage/u);
+});
