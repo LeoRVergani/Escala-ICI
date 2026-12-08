@@ -1882,7 +1882,9 @@ test('TROCA-COMPETENCIA-1 — a troca com colega enxerga os dias da competência
 test('TROCA-GESTOR-COMPETENCIAS-1 — o Dashboard acompanha as trocas da competência aberta, da seguinte e de hoje (a troca de 19/12 mora em Janeiro)', async () => {
   const [dash, modulo] = await Promise.all([ler('apps/dashboard/src/DashboardApp.tsx'), ler('lib/competenciasTrocas.ts')]);
   assert.match(dash, /competenciasDeTrocasDoGestor\(competenciaAberta, competenciaOperacionalHoje\)\.map\(/u);
-  assert.match(dash, /juntarTrocasDoGestor\(porCompetencia\)/u);
+  // e em todas as Jornadas que o coordenador administra, não só na equipe de cadastro dele
+  assert.match(dash, /equipesDeTrocasDoGestor\(usuarioEfetivo\.equipeId, \.\.\.chaveJornadasDashboard\.split\('\|'\), equipeAberta\)/u);
+  assert.match(dash, /juntarTrocasDoGestor\(porChave\)/u);
   // nunca volta a escutar só a competência aberta
   assert.doesNotMatch(dash, /observarTrocasDoGestor\(\s*usuarioEfetivo\.equipeId,\s*contextoEscalaAtivo\?\.competencia \?\? competenciaOperacionalHoje,\s*setTrocas/u);
   // sem a escala carregada, o detalhe avisa em vez de calar

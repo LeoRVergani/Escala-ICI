@@ -31,3 +31,11 @@ export function juntarTrocasDoGestor(
   }
   return [...porId.values()].sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm));
 }
+
+/**
+ * Equipes a acompanhar: a do próprio login, as Jornadas que ele administra e a da escala aberta.
+ * O coordenador costuma ter a equipe de cadastro diferente da Jornada que administra (ex.: SOC).
+ */
+export function equipesDeTrocasDoGestor(...ids: ReadonlyArray<string | null | undefined>): string[] {
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && id !== ''))];
+}

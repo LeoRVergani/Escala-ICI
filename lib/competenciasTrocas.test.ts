@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { competenciaSeguinte, competenciasDeTrocasDoGestor, juntarTrocasDoGestor } from './competenciasTrocas';
+import { competenciaSeguinte, competenciasDeTrocasDoGestor, equipesDeTrocasDoGestor, juntarTrocasDoGestor } from './competenciasTrocas';
 import type { SolicitacaoTrocaReal } from './trocasEscala';
 
 const troca = (trocaId: string, atualizadoEm: string) => ({ trocaId, atualizadoEm }) as SolicitacaoTrocaReal;
@@ -25,5 +25,9 @@ describe('competências das trocas do gestor', () => {
       '2027-01': [troca('c', '2026-12-08T17:00:00Z'), troca('a', '2026-12-08T10:00:00Z')],
     });
     expect(lista.map((item) => item.trocaId)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('acompanha a equipe do login, as Jornadas que administra e a da escala aberta, sem repetir', () => {
+    expect(equipesDeTrocasDoGestor('cosi', 'soc', 'cosi', null, undefined, '', 'soc')).toEqual(['cosi', 'soc']);
   });
 });

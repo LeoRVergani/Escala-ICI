@@ -15,6 +15,11 @@ Regra (versionamento semântico), a mesma do App (`CHANGELOG.md`):
 → sobe o App; mexeu nos dois → sobe os dois. Um teste de fronteira confere que o número do `package.json` é o da
 primeira seção deste arquivo (e do `CHANGELOG.md`, no caso do App).
 
+## 1.15.3 — correção: o Dashboard também acompanha as trocas das Jornadas que o coordenador administra (patch 0124)
+- **Sintoma:** mesmo com a 1.15.2, o pedido de troca do SOC não chegava ao coordenador.
+- **Causa:** o Dashboard só olhava a equipe de **cadastro** do login. O coordenador costuma administrar uma Jornada (SOC) diferente da equipe em que está cadastrado, e a troca é gravada na equipe de quem pediu.
+- **Correção:** a aba **Trocas** e o aviso "Precisa da sua atenção" acompanham a equipe do login, **todas as Jornadas que ele administra** e a da escala aberta, em cada competência (aberta, seguinte e de hoje). O App do coordenador já fazia isso.
+
 ## 1.15.2 — correção: o coordenador não via a troca do dia 19/12 com Dezembro aberto (patch 0123)
 - **Sintoma:** o analista pedia a troca (Alexandre aceitava, "Aguardando gestor" no App), mas o Dashboard mostrava **Pendentes (0)** e nenhum aviso.
 - **Causa:** o pedido é gravado na competência do **dia trocado** (19/12 pertence a Janeiro, 16/12–16/01), e o Dashboard só acompanhava a competência aberta no seletor (Dezembro, 17/11–15/12).

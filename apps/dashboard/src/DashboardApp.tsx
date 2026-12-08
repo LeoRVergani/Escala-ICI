@@ -183,7 +183,7 @@ import {
   gestorRecusarTroca,
   observarTrocasDoGestor,
 } from '@/lib/firebase/trocasRepository';
-import { competenciasDeTrocasDoGestor, juntarTrocasDoGestor } from '@/lib/competenciasTrocas';
+import { competenciasDeTrocasDoGestor, equipesDeTrocasDoGestor, juntarTrocasDoGestor } from '@/lib/competenciasTrocas';
 import { sair } from '@/lib/firebase/authRepository';
 import { mensagemErroFirebase } from '@/lib/firebase/errors';
 import { ambienteFirebaseAtual } from '@/lib/firebase/shared';
@@ -5385,24 +5385,30 @@ export function DashboardApp() {
     // TROCA-GESTOR-COMPETENCIAS-1 — a troca mora na competência do DIA trocado: com Dezembro aberto,
     // o pedido de 19/12 está em Janeiro. Escuta a aberta, a seguinte e as de hoje e junta tudo.
     const competenciaAberta = contextoEscalaAtivo?.competencia ?? competenciaOperacionalHoje;
-    const porCompetencia: Record<string, SolicitacaoTrocaReal[]> = {};
-    const cancelar = competenciasDeTrocasDoGestor(competenciaAberta, competenciaOperacionalHoje).map((competencia) => observarTrocasDoGestor(
-      usuarioEfetivo.equipeId,
-      competencia,
-      (lista) => {
-        porCompetencia[competencia] = lista;
-        setTrocas(juntarTrocasDoGestor(porCompetencia));
-      },
-      (falha) => {
-        if (competencia === competenciaAberta) {
-          setErroTroca(mensagemErroFirebase(falha, 'Não foi possível acompanhar as trocas de escala.', ambienteFirebaseAtual));
-        } else {
-          console.warn('[trocas-gestor] sem acesso às trocas de', competencia, falha.message);
-        }
-      },
-    ));
+    const equipeAberta = contextoEhJornada(contextoEscalaAtivo) ? contextoEscalaAtivo.alvoId : usuarioEfetivo.equipeId;
+    // O coordenador pode ter a equipe de cadastro diferente da Jornada que administra (SOC): escuta todas.
+    const equipes = equipesDeTrocasDoGestor(usuarioEfetivo.equipeId, ...chaveJornadasDashboard.split('|'), equipeAberta);
+    const porChave: Record<string, SolicitacaoTrocaReal[]> = {};
+    const cancelar = equipes.flatMap((equipeId) => competenciasDeTrocasDoGestor(competenciaAberta, competenciaOperacionalHoje).map((competencia) => {
+      const chave = `${equipeId}:${competencia}`;
+      return observarTrocasDoGestor(
+        equipeId,
+        competencia,
+        (lista) => {
+          porChave[chave] = lista;
+          setTrocas(juntarTrocasDoGestor(porChave));
+        },
+        (falha) => {
+          if (equipeId === equipeAberta && competencia === competenciaAberta) {
+            setErroTroca(mensagemErroFirebase(falha, 'Não foi possível acompanhar as trocas de escala.', ambienteFirebaseAtual));
+          } else {
+            console.warn('[trocas-gestor] sem acesso às trocas de', chave, falha.message);
+          }
+        },
+      );
+    }));
     return () => cancelar.forEach((parar) => parar());
-  }, [modoDemo, usuarioEfetivo, contextoEscalaAtivo, competenciaOperacionalHoje]);
+  }, [modoDemo, usuarioEfetivo, contextoEscalaAtivo, competenciaOperacionalHoje, chaveJornadasDashboard]);
 
   function reparsear(
     buffer: ArrayBuffer,
