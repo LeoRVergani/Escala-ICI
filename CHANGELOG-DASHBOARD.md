@@ -15,6 +15,12 @@ Regra (versionamento semântico), a mesma do App (`CHANGELOG.md`):
 → sobe o App; mexeu nos dois → sobe os dois. Um teste de fronteira confere que o número do `package.json` é o da
 primeira seção deste arquivo (e do `CHANGELOG.md`, no caso do App).
 
+## 1.16.0 — nova aba "Uso do app": quem abre o App, o que olha e se as mensagens chegam e são vistas (patch 0125)
+- **Nova aba "Uso do app"** (menu da liderança): leitura rápida ("Boa adoção / média / baixa"), 4 números (acessaram hoje, últimos 7 dias, só consultam a escala, sem acesso em 30 dias), gráfico de **acessos por dia**, **o que as pessoas olham** (telas) e a tabela de **pessoas** com situação, último acesso, dias com uso, "como usa" (**Só consulta a escala** / Usa os recursos), telas mais vistas e aparelho (instalado ou navegador). Filtro por período (7 ou 30 dias) e por grupo.
+- **Mensagens enviadas:** para cada mensagem sua que ainda vale, quantas pessoas **receberam**, **viram** e **responderam**, e a lista de quem está em cada estado (inclusive quem ainda não recebeu).
+- Só mostra números (abertura e telas vistas). Nada do que a pessoa escreve. Os dados vêm do App 3.16.0 em diante e atualizam a cada 5 minutos ou no botão **Atualizar**. No modo demonstração aparecem dados de exemplo.
+- Precisa das **regras e do índice novos do Firestore** publicados (veja o CHANGELOG do App 3.16.0).
+
 ## 1.15.3 — correção: o Dashboard também acompanha as trocas das Jornadas que o coordenador administra (patch 0124)
 - **Sintoma:** mesmo com a 1.15.2, o pedido de troca do SOC não chegava ao coordenador.
 - **Causa:** o Dashboard só olhava a equipe de **cadastro** do login. O coordenador costuma administrar uma Jornada (SOC) diferente da equipe em que está cadastrado, e a troca é gravada na equipe de quem pediu.

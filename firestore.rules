@@ -1495,6 +1495,7 @@ service cloud.firestore {
       return dados.keys().hasOnly([
           'id', 'schemaVersion', 'equipeId', 'grupoPlantaoId', 'remetenteLogin', 'remetenteNome', 'destinatarioLogin',
           'destinatarioNome', 'texto', 'status', 'resposta', 'criadoEm', 'respondidoEm', 'expiraEm',
+          'recebidoEm', 'visualizadoEm',
         ])
         && dados.keys().hasAll([
           'id', 'schemaVersion', 'equipeId', 'grupoPlantaoId', 'remetenteLogin', 'remetenteNome', 'destinatarioLogin',
@@ -1514,7 +1515,19 @@ service cloud.firestore {
         && (dados.status == 'ENVIADO' ? dados.resposta == '' : dados.resposta.size() >= 1)
         && dados.criadoEm is timestamp
         && dados.expiraEm is timestamp
-        && (dados.respondidoEm == null || dados.respondidoEm is timestamp);
+        && (dados.respondidoEm == null || dados.respondidoEm is timestamp)
+        && (dados.get('recebidoEm', null) == null || dados.recebidoEm is timestamp)
+        && (dados.get('visualizadoEm', null) == null || dados.visualizadoEm is timestamp);
+    }
+
+    /**
+     * USO-APP-1 — uma marca de leitura (`recebidoEm`/`visualizadoEm`) só nasce uma vez e com a hora do servidor:
+     * se o campo já existia, não muda; se é novo, vale `request.time`.
+     */
+    function marcaDeLeituraValida(antes, depois, campo) {
+      return campo in antes
+        ? depois.get(campo, null) == antes[campo]
+        : (!(campo in depois) || depois[campo] == request.time);
     }
 
     match /recados/{recadoId} {
@@ -1528,6 +1541,8 @@ service cloud.firestore {
         && request.resource.data.status == 'ENVIADO'
         && request.resource.data.resposta == ''
         && request.resource.data.respondidoEm == null
+        && !('recebidoEm' in request.resource.data)
+        && !('visualizadoEm' in request.resource.data)
         && request.resource.data.criadoEm == request.time
         && request.resource.data.expiraEm > request.time
         && request.resource.data.expiraEm <= request.time + duration.value(4, 'd')
@@ -1557,6 +1572,15 @@ service cloud.firestore {
         && request.resource.data.respondidoEm == request.time
         && request.resource.data.expiraEm > request.time
         && request.resource.data.expiraEm <= request.time + duration.value(2, 'd');
+
+      // USO-APP-1 — o destinatário marca que o App RECEBEU e que ele VIU o recado (só estas duas marcas, uma vez cada)
+      allow update: if autenticado()
+        && resource.data.destinatarioLogin == loginDoAuth()
+        && resource.data.expiraEm > request.time
+        && recadoValido(request.resource.data, recadoId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recebidoEm', 'visualizadoEm'])
+        && marcaDeLeituraValida(resource.data, request.resource.data, 'recebidoEm')
+        && marcaDeLeituraValida(resource.data, request.resource.data, 'visualizadoEm');
 
       // o remetente apaga quando quiser; o destinatário só limpa o que já venceu
       allow delete: if autenticado()
@@ -1604,6 +1628,7 @@ service cloud.firestore {
     function recadoGrupoValido(dados, id) {
       return dados.keys().hasOnly([
           'id', 'schemaVersion', 'alvoTipo', 'alvoId', 'alvoNome', 'remetenteLogin', 'remetenteNome', 'texto', 'criadoEm', 'expiraEm', 'respostas',
+          'leituras',
         ])
         && dados.keys().hasAll([
           'id', 'schemaVersion', 'alvoTipo', 'alvoId', 'alvoNome', 'remetenteLogin', 'remetenteNome', 'texto', 'criadoEm', 'expiraEm', 'respostas',
@@ -1629,6 +1654,7 @@ service cloud.firestore {
         && recadoGrupoValido(request.resource.data, recadoId)
         && request.resource.data.remetenteLogin == loginDoAuth()
         && request.resource.data.respostas.size() == 0
+        && request.resource.data.get('leituras', {}).size() == 0
         && request.resource.data.criadoEm == request.time
         && request.resource.data.expiraEm > request.time
         && request.resource.data.expiraEm <= request.time + duration.value(4, 'd')
@@ -1664,8 +1690,82 @@ service cloud.firestore {
         && request.resource.data.respostas[loginDoAuth()].texto.size() <= 300
         && request.resource.data.respostas[loginDoAuth()].em == request.time;
 
+      // USO-APP-1 — o integrante marca a PRÓPRIA leitura (App recebeu / viu), uma vez cada; nada mais no documento muda
+      allow update: if autenticado()
+        && resource.data.remetenteLogin != loginDoAuth()
+        && souDoAlvoDoRecadoGrupo(resource.data)
+        && resource.data.expiraEm > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leituras'])
+        && request.resource.data.leituras.diff(resource.data.get('leituras', {})).affectedKeys().hasOnly([loginDoAuth()])
+        && request.resource.data.leituras[loginDoAuth()].keys().hasOnly(['recebidoEm', 'visualizadoEm'])
+        && marcaDeLeituraValida(resource.data.get('leituras', {}).get(loginDoAuth(), {}), request.resource.data.leituras[loginDoAuth()], 'recebidoEm')
+        && marcaDeLeituraValida(resource.data.get('leituras', {}).get(loginDoAuth(), {}), request.resource.data.leituras[loginDoAuth()], 'visualizadoEm');
+
       // só quem enviou apaga (o que vence o worker apaga, por `expiraEm`)
       allow delete: if autenticado() && resource.data.remetenteLogin == loginDoAuth();
+    }
+
+    /**
+     * USO-APP-1 — uso do App: UM documento por pessoa por dia (`login_AAAA-MM-DD`, dia de Brasília), só com contadores
+     * ("abriu", "viu a tela X"), nunca o que a pessoa fez. A pessoa grava só o PRÓPRIO documento (poucas escritas: o App
+     * agrupa); LÊ só o próprio; a liderança que gere a equipe lê o da equipe (consulta por equipeId + dia).
+     * Nada se apaga: um documento por pessoa por dia cabe folgado na cota gratuita.
+     */
+    function usoAppTelasValidas(telas) {
+      return telas is map
+        && telas.keys().hasOnly(['hoje', 'minha', 'trocas', 'plantao', 'recados', 'equipe', 'perfil'])
+        && telas.get('hoje', 0) is int && telas.get('hoje', 0) >= 0 && telas.get('hoje', 0) <= 500
+        && telas.get('minha', 0) is int && telas.get('minha', 0) >= 0 && telas.get('minha', 0) <= 500
+        && telas.get('trocas', 0) is int && telas.get('trocas', 0) >= 0 && telas.get('trocas', 0) <= 500
+        && telas.get('plantao', 0) is int && telas.get('plantao', 0) >= 0 && telas.get('plantao', 0) <= 500
+        && telas.get('recados', 0) is int && telas.get('recados', 0) >= 0 && telas.get('recados', 0) <= 500
+        && telas.get('equipe', 0) is int && telas.get('equipe', 0) >= 0 && telas.get('equipe', 0) <= 500
+        && telas.get('perfil', 0) is int && telas.get('perfil', 0) >= 0 && telas.get('perfil', 0) <= 500;
+    }
+
+    function usoAppExtrasValidos(dados) {
+      return (!('plataforma' in dados) || dados.plataforma in ['instalado', 'navegador'])
+        && (!('versaoApp' in dados) || (dados.versaoApp is string && dados.versaoApp.size() <= 20))
+        && dados.aberturas is int && dados.aberturas >= 0 && dados.aberturas <= 200
+        && usoAppTelasValidas(dados.telas);
+    }
+
+    match /usoApp/{usoId} {
+      // `get` do documento de HOJE da própria pessoa vale mesmo se ele ainda não existe (o App confere antes de criar)
+      allow get: if autenticado()
+        && (
+          usoId == loginDoAuth() + '_' + dataLocalBrasil()
+          || (resource != null && podeGerirInformacoesDaEquipe(resource.data.equipeId))
+        );
+
+      // `list` (consulta por equipe + dia, feita pela liderança)
+      allow list: if autenticado()
+        && (resource.data.login == loginDoAuth() || podeGerirInformacoesDaEquipe(resource.data.equipeId));
+
+      allow create: if autenticado()
+        && usoId == loginDoAuth() + '_' + dataLocalBrasil()
+        && request.resource.data.keys().hasOnly([
+          'login', 'equipeId', 'dia', 'primeiraAberturaEm', 'ultimaAberturaEm', 'aberturas', 'telas', 'plataforma', 'versaoApp',
+        ])
+        && request.resource.data.keys().hasAll(['login', 'equipeId', 'dia', 'primeiraAberturaEm', 'ultimaAberturaEm', 'aberturas', 'telas'])
+        && request.resource.data.login == loginDoAuth()
+        && request.resource.data.dia == dataLocalBrasil()
+        && request.resource.data.equipeId is string
+        && request.resource.data.equipeId == get(/databases/$(database)/documents/usuarios/$(loginDoAuth())).data.get('equipeId', '')
+        && request.resource.data.primeiraAberturaEm == request.time
+        && request.resource.data.ultimaAberturaEm == request.time
+        && usoAppExtrasValidos(request.resource.data);
+
+      allow update: if autenticado()
+        && usoId == loginDoAuth() + '_' + dataLocalBrasil()
+        && resource.data.login == loginDoAuth()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ultimaAberturaEm', 'aberturas', 'telas', 'plataforma', 'versaoApp'])
+        && request.resource.data.ultimaAberturaEm == request.time
+        && request.resource.data.aberturas >= resource.data.aberturas
+        && request.resource.data.aberturas <= resource.data.aberturas + 20
+        && usoAppExtrasValidos(request.resource.data);
+
+      allow delete: if false;
     }
 
     match /regrasEscala/{regraId} {

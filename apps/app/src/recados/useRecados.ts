@@ -4,10 +4,10 @@ import { ehErroEncerramentoFirestore } from '@/lib/firebase/errors';
 import { enviarMensagem } from '@/lib/firebase/recadosEnvio';
 import {
   apagarRecado, apagarRecadoGrupo, observarContagemDoDia, observarRecadosEnviados, observarRecadosGrupoDoAlvo, observarRecadosGrupoEnviados,
-  observarRecadosRecebidos, responderRecado, responderRecadoGrupo,
+  marcarRecadoGrupoLido, marcarRecadoLido, observarRecadosRecebidos, responderRecado, responderRecadoGrupo,
 } from '@/lib/firebase/recadosRepository';
 import {
-  diaDoLimite, enviadosAtivos, expirou, gruposEnviadosAtivos, gruposPendentesParaMembro, pendentesParaODestinatario, quantidadeQuePedeAtencao,
+  diaDoLimite, enviadosAtivos, expirou, gruposEnviadosAtivos, gruposPendentesParaMembro, jaRespondeuGrupo, pendentesParaODestinatario, quantidadeQuePedeAtencao,
   type EntradaMensagem, type Recado, type RecadoGrupo,
 } from '@/lib/recados';
 
@@ -16,7 +16,7 @@ import {
  * (aguardando ou com respostas), o contador do dia e as ações. Mesmo ciclo dos outros listeners: só com a sessão pronta,
  * nunca em demonstração. O que venceu é apagado aqui mesmo (as Regras deixam cada lado limpar o seu).
  */
-export function useRecados({ login, nome, equipeId, plantaoId, listenersLiberados }: {
+export function useRecados({ login, nome, equipeId, plantaoId, listenersLiberados, telaMensagensAberta = false }: {
   login: string | null;
   nome: string;
   /** A equipe do usuário ('' se não tem): as mensagens para ela chegam por aqui. */
@@ -24,6 +24,8 @@ export function useRecados({ login, nome, equipeId, plantaoId, listenersLiberado
   /** O Plantão em que o usuário PARTICIPA (as Regras só deixam ler se participa), ou null. */
   plantaoId: string | null;
   listenersLiberados: boolean;
+  /** USO-APP-1 — a aba Mensagens está na tela agora (é quando conta como "visualizou"). */
+  telaMensagensAberta?: boolean;
 }) {
   const [recebidos, setRecebidos] = useState<Recado[]>([]);
   const [enviados, setEnviados] = useState<Recado[]>([]);
@@ -78,6 +80,31 @@ export function useRecados({ login, nome, equipeId, plantaoId, listenersLiberado
     for (const recado of [...recebidos, ...enviados]) if (expirou(recado, agoraIso)) apagarUmaVez(recado.id, () => apagarRecado(recado.id));
     for (const grupo of gruposEnviadosBrutos) if (expirou(grupo, agoraIso)) apagarUmaVez(grupo.id, () => apagarRecadoGrupo(grupo.id));
   }, [recebidos, enviados, gruposEnviadosBrutos, agoraIso]);
+
+  // USO-APP-1 — quem enviou fica sabendo quem RECEBEU (o App já tinha a mensagem) e quem VIU (abriu a aba Mensagens).
+  // Cada marca é gravada uma vez por mensagem; falha nunca aparece na tela (e não tenta de novo em laço).
+  const jaMarcou = useRef(new Set<string>());
+  useEffect(() => {
+    if (!listenersLiberados || login === null) return;
+    const marcar = (chave: string, gravar: () => Promise<void>) => {
+      if (jaMarcou.current.has(chave)) return;
+      jaMarcou.current.add(chave);
+      void gravar().catch(() => undefined);
+    };
+    for (const recado of recebidos) {
+      if (recado.destinatarioLogin !== login || expirou(recado, agoraIso)) continue;
+      const verEsta = telaMensagensAberta && recado.status === 'ENVIADO';
+      const falta = { recebido: !recado.recebidoEm, visualizado: verEsta && !recado.visualizadoEm };
+      if (falta.recebido || falta.visualizado) marcar(`p:${recado.id}:${falta.recebido}:${falta.visualizado}`, () => marcarRecadoLido(recado.id, falta));
+    }
+    for (const grupo of [...gruposEquipe, ...gruposPlantao]) {
+      if (grupo.remetenteLogin === login || expirou(grupo, agoraIso)) continue;
+      const minha = (grupo.leituras ?? []).find((item) => item.login === login);
+      const verEsta = telaMensagensAberta && !jaRespondeuGrupo(grupo, login);
+      const falta = { recebido: !minha?.recebidoEm, visualizado: verEsta && !minha?.visualizadoEm };
+      if (falta.recebido || falta.visualizado) marcar(`g:${grupo.id}:${falta.recebido}:${falta.visualizado}`, () => marcarRecadoGrupoLido(grupo.id, login, falta));
+    }
+  }, [listenersLiberados, login, recebidos, gruposEquipe, gruposPlantao, telaMensagensAberta, agoraIso]);
 
   const ativo = listenersLiberados && login !== null;
   const todosOsGrupos = useMemo(() => {

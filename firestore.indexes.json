@@ -319,6 +319,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "usoApp",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "equipeId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "dia",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

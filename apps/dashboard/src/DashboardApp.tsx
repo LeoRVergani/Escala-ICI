@@ -3,6 +3,7 @@
 import { AdminRegrasPage } from './AdminRegrasPage';
 import { InformacoesPage } from './InformacoesPage';
 import { RecadosPage } from './RecadosPage';
+import { UsoAppPage } from './UsoAppPage';
 import { informacoesDeExemplo } from './informacoesDemo';
 import { useInformacoesDaEquipe } from './useInformacoesDaEquipe';
 import { descricaoHorario, informacoesDoDia, marcadoresPorCelula, metaDoTipo, TIPOS_INFORMACAO, tituloExibicao } from '@/lib/informacoesDia';
@@ -469,7 +470,7 @@ import type {
   Usuario,
 } from '@/lib/modelos';
 
-type Tela = 'visao' | 'importar' | 'escalas' | 'grade' | 'usuarios' | 'trocas' | 'plantoes' | 'administracao' | 'responsaveisEscala' | 'equipe' | 'liderancas' | 'colaboradores' | 'informacoes' | 'recados' | 'escalaPlantao';
+type Tela = 'visao' | 'importar' | 'escalas' | 'grade' | 'usuarios' | 'trocas' | 'plantoes' | 'administracao' | 'responsaveisEscala' | 'equipe' | 'liderancas' | 'colaboradores' | 'informacoes' | 'recados' | 'uso' | 'escalaPlantao';
 
 /**
  * PATCH-CONTEXTO-USUARIOS-FILTRO-SETOR-1 — telas cujo conteúdo é o
@@ -1008,6 +1009,8 @@ const NAVEGACAO: ItemNavegacao[] = [
   // RECADOS-1 — recado curto para um colaborador, com resposta de um toque e limite diário.
   { id: 'recados', rotulo: 'Mensagens', icone: 'recados' },
   { id: 'trocas', rotulo: 'Trocas', icone: 'trocas' },
+  // USO-APP-1 — quem abre o App, o que olha e se as mensagens chegam e são vistas.
+  { id: 'uso', rotulo: 'Uso do app', icone: 'uso' },
   { id: 'usuarios', rotulo: 'Usuários', icone: 'users' },
   { id: 'liderancas', rotulo: 'Lideranças', icone: 'user' },
   { id: 'colaboradores', rotulo: 'Colaboradores', icone: 'users' },
@@ -1029,6 +1032,8 @@ const NAVEGACAO_COORDENACAO: ItemNavegacao[] = [
   // RECADOS-1 — recado curto para um colaborador, com resposta de um toque e limite diário.
   { id: 'recados', rotulo: 'Mensagens', icone: 'recados' },
   { id: 'trocas', rotulo: 'Trocas', icone: 'trocas' },
+  // USO-APP-1 — quem abre o App, o que olha e se as mensagens chegam e são vistas.
+  { id: 'uso', rotulo: 'Uso do app', icone: 'uso' },
   // LIDERANCAS-1 — toda liderança vê e promove lideranças.
   { id: 'liderancas', rotulo: 'Lideranças', icone: 'user' },
   // LIDERANCAS-2 — colaboradores em menu próprio, logo abaixo.
@@ -11736,6 +11741,15 @@ export function DashboardApp() {
             ? equipesAdmin.filter((equipe) => equipe.ativa !== false).map((equipe) => ({ id: equipe.id, nome: equipe.nome }))
             : equipesMinhaEquipe.map((equipe) => ({ id: equipe.id, nome: equipe.nome }))}
           alvosPlantao={gruposMinhaEquipe.map((grupo) => ({ id: grupo.grupoId, nome: grupo.nome }))}
+          modoDemo={modoDemo}
+          pessoasDemo={modoDemo ? [usuarioReal, ...usuarios.filter((pessoa) => pessoa.login !== usuarioReal.login)] : undefined}
+        />
+      )}
+      {/* USO-APP-1 — adoção do App: acessos, o que as pessoas olham e o andamento das mensagens. */}
+      {tela === 'uso' && usuarioReal && (
+        <UsoAppPage
+          autor={usuarioReal}
+          equipes={equipesParaInformacoes}
           modoDemo={modoDemo}
           pessoasDemo={modoDemo ? [usuarioReal, ...usuarios.filter((pessoa) => pessoa.login !== usuarioReal.login)] : undefined}
         />

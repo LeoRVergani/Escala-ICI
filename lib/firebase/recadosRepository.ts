@@ -28,6 +28,7 @@ function lerLista(documentos: ReadonlyArray<{ id: string; data: (opcoes?: { serv
     const dados = documento.data({ serverTimestamps: 'estimate' });
     const recado = lerRecado(documento.id, {
       ...dados, criadoEm: paraIso(dados.criadoEm), respondidoEm: paraIso(dados.respondidoEm), expiraEm: paraIso(dados.expiraEm),
+      recebidoEm: paraIso(dados.recebidoEm), visualizadoEm: paraIso(dados.visualizadoEm),
     });
     if (recado !== null) lista.push(recado);
   }
@@ -106,7 +107,11 @@ function lerListaGrupo(documentos: ReadonlyArray<{ id: string; data: (opcoes?: {
     for (const [login, bruto] of Object.entries((dados.respostas ?? {}) as Record<string, Record<string, unknown>>)) {
       respostas[login] = { ...bruto, em: paraIso(bruto?.em) };
     }
-    const grupo = lerRecadoGrupo(documento.id, { ...dados, criadoEm: paraIso(dados.criadoEm), expiraEm: paraIso(dados.expiraEm), respostas });
+    const leituras: Record<string, unknown> = {};
+    for (const [login, bruto] of Object.entries((dados.leituras ?? {}) as Record<string, Record<string, unknown>>)) {
+      leituras[login] = { recebidoEm: paraIso(bruto?.recebidoEm), visualizadoEm: paraIso(bruto?.visualizadoEm) };
+    }
+    const grupo = lerRecadoGrupo(documento.id, { ...dados, criadoEm: paraIso(dados.criadoEm), expiraEm: paraIso(dados.expiraEm), respostas, leituras });
     if (grupo !== null) lista.push(grupo);
   }
   return lista;
@@ -149,4 +154,24 @@ export async function responderRecadoGrupo(recadoId: string, login: string, nome
 export async function apagarRecadoGrupo(recadoId: string): Promise<void> {
   const { db } = exigirFirebase();
   await deleteDoc(doc(db, COLECAO_RECADOS_GRUPO, recadoId));
+}
+
+// --- USO-APP-1: quem recebeu e quem viu (cada um grava só a própria marca, uma vez; erros nunca atrapalham a tela) ---
+
+/** O destinatário marca o recado como recebido e/ou visualizado (só o que ainda não estava marcado). */
+export async function marcarRecadoLido(recadoId: string, marcas: { recebido?: boolean; visualizado?: boolean }): Promise<void> {
+  const mudancas: Record<string, unknown> = {};
+  if (marcas.recebido) mudancas.recebidoEm = serverTimestamp();
+  if (marcas.visualizado) mudancas.visualizadoEm = serverTimestamp();
+  if (Object.keys(mudancas).length === 0) return;
+  const { db } = exigirFirebase();
+  await updateDoc(doc(db, COLECAO_RECADOS, recadoId), mudancas);
+}
+
+/** O integrante marca a PRÓPRIA leitura da mensagem do grupo. O login tem ponto, então o campo é um `FieldPath`. */
+export async function marcarRecadoGrupoLido(recadoId: string, login: string, marcas: { recebido?: boolean; visualizado?: boolean }): Promise<void> {
+  const { db } = exigirFirebase();
+  const referencia = doc(db, COLECAO_RECADOS_GRUPO, recadoId);
+  if (marcas.recebido) await updateDoc(referencia, new FieldPath('leituras', login, 'recebidoEm'), serverTimestamp());
+  if (marcas.visualizado) await updateDoc(referencia, new FieldPath('leituras', login, 'visualizadoEm'), serverTimestamp());
 }

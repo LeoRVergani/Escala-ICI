@@ -19,6 +19,7 @@ import {
   UserRound,
   UsersRound,
   X,
+  ChartNoAxesColumn,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -31,7 +32,7 @@ import { ThemeToggle } from './ThemeProvider';
 export interface ItemNavegacao {
   id: string;
   rotulo: string;
-  icone: 'home' | 'upload' | 'calendar' | 'grid' | 'users' | 'user' | 'trocas' | 'admin' | 'plantao' | 'notas' | 'recados';
+  icone: 'home' | 'upload' | 'calendar' | 'grid' | 'users' | 'user' | 'trocas' | 'admin' | 'plantao' | 'notas' | 'recados' | 'uso';
   /** RECADOS-1 — bolinha com a quantidade (ex.: recados esperando resposta); some quando 0 ou ausente. */
   contador?: number;
   /**
@@ -57,6 +58,7 @@ const ICONES: Record<ItemNavegacao['icone'], LucideIcon> = {
   plantao: Radio,
   notas: ClipboardList,
   recados: MessageSquareText,
+  uso: ChartNoAxesColumn,
 };
 
 interface AppFrameProps {

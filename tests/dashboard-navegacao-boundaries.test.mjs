@@ -37,7 +37,7 @@ test('4. NAVEGACAO tem exatamente 9 áreas: visao, escalas, informacoes (INFORMA
   const navegacao = /const NAVEGACAO: ItemNavegacao\[\] = \[([\s\S]*?)\];/u.exec(dashboard);
   assert.ok(navegacao);
   const ids = [...navegacao[1].matchAll(/id:\s*'([a-z]+)'/gu)].map((m) => m[1]);
-  assert.deepEqual(ids, ['visao', 'escalas', 'informacoes', 'recados', 'trocas', 'usuarios', 'liderancas', 'colaboradores', 'administracao']);
+  assert.deepEqual(ids, ['visao', 'escalas', 'informacoes', 'recados', 'trocas', 'uso', 'usuarios', 'liderancas', 'colaboradores', 'administracao']);
 });
 
 test('5. as telas internas importar/grade/plantoes/responsaveisEscala continuam existindo (Tela e os blocos de renderização)', async () => {

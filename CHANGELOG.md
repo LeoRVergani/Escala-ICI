@@ -12,6 +12,14 @@ O Dashboard tem a sua própria versão: veja `CHANGELOG-DASHBOARD.md`. O App con
 ao voltar para a tela e a cada 15 minutos; se a versão publicada for outra,
 mostra **"Nova versão disponível · Atualizar"**.
 
+## 3.16.0 — o App passa a registrar abertura e telas vistas, e as mensagens mostram "chegou" e "viu" (patch 0125)
+- **Para a liderança saber se o App está sendo usado:** o App registra, **uma vez por pessoa por dia**, quantas vezes foi aberto e quais telas foram vistas (Hoje, Agenda, Trocas, Plantão, Mensagens, Equipe, Perfil). **Não registra o que a pessoa escreve nem o que decide.**
+- **Poucas escritas** (plano gratuito): o App junta tudo na memória e grava no máximo **a cada 5 minutos**; voltar ao App depois de 30 minutos parado conta como nova abertura. Se a gravação falhar, nada aparece na tela.
+- **Aviso no Perfil:** "A liderança da sua equipe vê quando você abre o App e quais telas usa. Não vê o que você escreve."
+- **Mensagens:** o App do destinatário marca **quando a mensagem chegou** e **quando ele abriu a aba Mensagens**. Quem enviou vê isso no Dashboard (aba "Uso do app"). Vale para mensagem a uma pessoa e para a equipe/Plantão.
+- **Regras do Firestore novas** (publicar antes de usar): `usoApp` (a pessoa grava só o próprio documento do dia; a liderança lê o da equipe; ninguém apaga) e as marcas `recebidoEm`/`visualizadoEm` em `recados` e `leituras` em `recadosGrupo`. Também um índice novo (`usoApp`: equipeId + dia).
+- A contagem só começa depois que cada pessoa abrir o App na versão 3.16.0 ou mais nova.
+
 ## 3.15.2 — correção: a troca mostrava o dia anterior (19/12 aparecia como "sex 18 de dez") (patch 0122)
 - **Sintoma:** pedido de troca do **sábado 19/12** (Noite × Manhã) aparecia na lista e no detalhe como "Sex 18 de dez". Na criação da solicitação o dia estava certo. O pedido foi gravado com o dia certo; só a **exibição** estava errada.
 - **Causa:** o dia gravado ("2026-12-19") era lido como meia-noite UTC, que no fuso de Brasília (UTC-3) é 18/12 às 21h. Os testes rodam em UTC, por isso não pegavam.

@@ -79,6 +79,7 @@ import {
   CloudMoonRain,
   BellPlus,
   TriangleAlert,
+  Eye,
 } from 'lucide-react';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -255,6 +256,7 @@ import { ImportarPlantaoCoordenacao } from './ImportarPlantaoCoordenacao';
 import { calcularEstatisticasJornada } from './estatisticasJornada';
 import { faixaHorario, normalizarFaixaHorario } from './formatoHorario';
 import { detalheVersaoApp, numeroVersaoApp } from './versaoApp';
+import { useUsoApp } from './usoApp/useUsoApp';
 import { AlertasTurnoPerfil, type TurnoDaPessoa } from './AlertasTurnoPerfil';
 import { HojePlantonista } from './HojePlantonista';
 import { HojeCoordenacao, PlantoesDaCoordenacao } from './HojeCoordenacao';
@@ -3681,7 +3683,10 @@ export function EmployeeApp() {
   }, [gruposPlantaoApp, grupoPlantaoSelecionadoId, participantesPlantaoApp, usuario]);
   const recadosApp = useRecados({
     login: loginUsuario, nome: usuario?.nome ?? '', equipeId: usuario?.equipeId ?? '', plantaoId: grupoPlantaoRecado?.grupoId ?? null, listenersLiberados,
+    telaMensagensAberta: tela === 'recados',
   });
+  // USO-APP-1 — a liderança vê QUE a pessoa abriu o App e quais telas usa (nada do que ela fez).
+  useUsoApp({ login: loginUsuario, equipeId: usuario?.equipeId ?? '', tela, ativo: listenersLiberados });
   // RECADOS-3 — bolinha na aba "Mensagens" (esperando minha resposta + respostas para ver), em qualquer aba em que a pessoa esteja.
   const navegacaoApp = recadosApp.atencao > 0
     ? NAVEGACAO.map((item) => (item.id === 'recados' ? { ...item, contador: recadosApp.atencao } : item))
@@ -7055,6 +7060,10 @@ export function EmployeeApp() {
             <button className="secondary-button profile-logout" type="button" onClick={() => void encerrarSessao()}>
               <LogOut size={17} /> Sair deste dispositivo
             </button>
+            {/* USO-APP-1 — transparência: a liderança vê quando a pessoa abre o App, nunca o que ela escreve. */}
+            <p className="profile-privacidade">
+              <Eye size={13} aria-hidden="true" /> A liderança da sua equipe vê quando você abre o App e quais telas usa. Não vê o que você escreve.
+            </p>
             {/* VERSAO-APP-1 — para saber se o App realmente atualizou. */}
             <p className="profile-versao">
               <Info size={13} aria-hidden="true" /> Versão do App: <strong>{numeroVersaoApp()}</strong>

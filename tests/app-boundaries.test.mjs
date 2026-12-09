@@ -1891,3 +1891,35 @@ test('TROCA-GESTOR-COMPETENCIAS-1 — o Dashboard acompanha as trocas da compet�
   assert.match(dash, /alertasConferidos=\{trocaTemEscalaCarregada\(trocaSelecionada\)\}/u);
   assert.doesNotMatch(modulo, /firebase|from 'react'|localStorage/u);
 });
+
+test('USO-APP-1 — uso do App: poucas escritas, só contadores, só a liderança lê, aviso no Perfil e aba no Dashboard', async () => {
+  const [app, hook, repo, puro, regras, indices, dash, recados] = await Promise.all([
+    ler('apps/app/src/EmployeeApp.tsx'), ler('apps/app/src/usoApp/useUsoApp.ts'), ler('lib/firebase/usoAppRepository.ts'), ler('lib/usoApp.ts'),
+    ler('firestore.rules'), ler('firestore.indexes.json'), ler('apps/dashboard/src/DashboardApp.tsx'), ler('apps/app/src/recados/useRecados.ts'),
+  ]);
+  // o App só registra com a sessão pronta e fora da demonstração, e avisa a pessoa no Perfil
+  assert.match(app, /useUsoApp\(\{ login: loginUsuario, equipeId: usuario\?\.equipeId \?\? '', tela, ativo: listenersLiberados \}\)/u);
+  assert.match(app, /className="profile-privacidade"/u);
+  assert.match(app, /A liderança da sua equipe vê quando você abre o App/u);
+  // poucas escritas: agrupa e grava no máximo a cada 5 minutos; nunca lança erro para a tela
+  assert.match(puro, /INTERVALO_GRAVACAO_MS = 5 \* 60_000/u);
+  assert.match(hook, /agendar\(\)/u);
+  assert.match(repo, /catch \{\s*return false;/u);
+  // só contadores: nada de nome, texto ou conteúdo no documento de uso
+  assert.doesNotMatch(repo, /\b(nome|texto|mensagem|resposta)\s*:/u);
+  // lógica pura
+  assert.doesNotMatch(puro, /firebase|from 'react'|localStorage/u);
+  // Regras: a pessoa grava o próprio, a liderança da equipe lê, nada se apaga; índice da consulta existe
+  const bloco = /match \/usoApp\/\{usoId\} \{([\s\S]*?)\n    \}\n/u.exec(regras)?.[1] ?? '';
+  assert.match(bloco, /allow list: if autenticado\(\)\s*&& \(resource\.data\.login == loginDoAuth\(\) \|\| podeGerirInformacoesDaEquipe\(resource\.data\.equipeId\)\)/u);
+  assert.match(bloco, /allow delete: if false;/u);
+  assert.match(bloco, /usoId == loginDoAuth\(\) \+ '_' \+ dataLocalBrasil\(\)/u);
+  const indice = JSON.parse(indices).indexes.find((item) => item.collectionGroup === 'usoApp');
+  assert.deepEqual(indice?.fields.map((campo) => campo.fieldPath), ['equipeId', 'dia']);
+  // mensagens: recebeu = o App já tem; viu = a aba Mensagens está aberta
+  assert.match(recados, /telaMensagensAberta/u);
+  assert.match(app, /telaMensagensAberta: tela === 'recados'/u);
+  // Dashboard: aba "Uso do app" nos dois menus e a tela renderizada
+  assert.equal((dash.match(/\{ id: 'uso', rotulo: 'Uso do app', icone: 'uso' \}/gu) ?? []).length, 2);
+  assert.match(dash, /\{tela === 'uso' && usuarioReal && \(\s*<UsoAppPage/u);
+});

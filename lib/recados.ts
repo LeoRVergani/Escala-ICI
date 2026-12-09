@@ -38,6 +38,10 @@ export interface Recado {
   criadoEm: string;
   respondidoEm: string | null;
   expiraEm: string;
+  /** USO-APP-1 — quando o App do destinatário recebeu o recado (aberto na tela, mesmo sem ler). */
+  recebidoEm?: string | null;
+  /** USO-APP-1 — quando o destinatário abriu a aba Mensagens e viu o recado. */
+  visualizadoEm?: string | null;
 }
 
 export interface DestinatarioRecado {
@@ -196,6 +200,9 @@ export function lerRecado(id: string, dados: Record<string, unknown>): Recado | 
     id, schemaVersion: 2, equipeId, grupoPlantaoId: texto(dados.grupoPlantaoId) ?? '', remetenteLogin, remetenteNome: texto(dados.remetenteNome) ?? remetenteLogin,
     destinatarioLogin, destinatarioNome: texto(dados.destinatarioNome) ?? destinatarioLogin, texto: texto(dados.texto) ?? '',
     status, resposta: texto(dados.resposta) ?? '', criadoEm, respondidoEm: texto(dados.respondidoEm), expiraEm,
+    // USO-APP-1 — só entram quando existem (recado antigo continua igual)
+    ...(texto(dados.recebidoEm) === null ? {} : { recebidoEm: texto(dados.recebidoEm) }),
+    ...(texto(dados.visualizadoEm) === null ? {} : { visualizadoEm: texto(dados.visualizadoEm) }),
   };
 }
 
@@ -226,6 +233,16 @@ export interface RecadoGrupo {
   expiraEm: string;
   /** Mais antigas primeiro. */
   respostas: RespostaDoGrupo[];
+  /** USO-APP-1 — quem já recebeu/viu (cada integrante grava só a própria linha). */
+  leituras?: LeituraDoGrupo[];
+}
+
+/** USO-APP-1 — a leitura de UM integrante: quando o App recebeu e quando ele abriu a mensagem. */
+export interface LeituraDoGrupo {
+  login: string;
+  nome?: string;
+  recebidoEm: string | null;
+  visualizadoEm: string | null;
 }
 
 export function montarRecadoGrupo(
@@ -291,8 +308,16 @@ export function lerRecadoGrupo(id: string, dados: Record<string, unknown>): Reca
     respostas.push({ login, nome: typeof item.nome === 'string' ? item.nome : login, texto: item.texto, em: item.em });
   }
   respostas.sort((a, b) => a.em.localeCompare(b.em) || a.login.localeCompare(b.login));
+  const leituras: LeituraDoGrupo[] = [];
+  const mapaLeituras = dados.leituras !== null && typeof dados.leituras === 'object' ? dados.leituras as Record<string, unknown> : {};
+  for (const [login, bruto] of Object.entries(mapaLeituras)) {
+    const item = bruto as { recebidoEm?: unknown; visualizadoEm?: unknown } | null;
+    if (item === null || typeof item !== 'object') continue;
+    leituras.push({ login, recebidoEm: typeof item.recebidoEm === 'string' ? item.recebidoEm : null, visualizadoEm: typeof item.visualizadoEm === 'string' ? item.visualizadoEm : null });
+  }
+  leituras.sort((a, b) => a.login.localeCompare(b.login));
   return {
     id, schemaVersion: 1, alvoTipo, alvoId, alvoNome: texto(dados.alvoNome) ?? alvoId, remetenteLogin,
-    remetenteNome: texto(dados.remetenteNome) ?? remetenteLogin, texto: texto(dados.texto) ?? '', criadoEm, expiraEm, respostas,
+    remetenteNome: texto(dados.remetenteNome) ?? remetenteLogin, texto: texto(dados.texto) ?? '', criadoEm, expiraEm, respostas, leituras,
   };
 }

@@ -4,7 +4,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, FieldPath, getDoc, getDocs, orderBy, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, FieldPath, getDoc, getDocs, increment, orderBy, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { readFile } from 'node:fs/promises';
 import {
   afterAll,
@@ -16,6 +16,7 @@ import {
 } from 'vitest';
 
 import { montarCamposAcessoUsuario } from '../../lib/perfilAcessoUsuario';
+import { diaLocalBrasil, idUsoDia, somarDias } from '../../lib/usoApp';
 
 const PROJECT_ID = 'demo-escala-ici-fase3i';
 let ambiente: RulesTestEnvironment;
@@ -8110,6 +8111,184 @@ describe('PUBLICACAO-LOTE-1 — publicação da Jornada em lote, como publicarEs
       const turno = await getDoc(doc(contexto.firestore(), 'turnosMes', `EQ_SOC_${COMPETENCIA}_${colaboradoresDoLote[0]}`));
       expect(estado.exists()).toBe(false);
       expect(turno.exists()).toBe(false);
+    });
+  });
+});
+
+describe('USO-APP-1 — uso do App (usoApp) e marcas de leitura das mensagens', () => {
+  const hoje = () => diaLocalBrasil(new Date());
+  const idDeHoje = (login: string) => idUsoDia(login, hoje());
+  const docDeUso = (usuario: { login: string; equipeId: string }, ajustes: Record<string, unknown> = {}) => ({
+    login: usuario.login,
+    equipeId: usuario.equipeId,
+    dia: hoje(),
+    primeiraAberturaEm: serverTimestamp(),
+    ultimaAberturaEm: serverTimestamp(),
+    aberturas: 1,
+    telas: { hoje: 1 },
+    plataforma: 'instalado',
+    versaoApp: '3.16.0',
+    ...ajustes,
+  });
+
+  async function semearUso(usuario: { login: string; equipeId: string }, dia = hoje()) {
+    await ambiente.withSecurityRulesDisabled(async (contexto) => {
+      await setDoc(doc(contexto.firestore(), 'usoApp', idUsoDia(usuario.login, dia)), {
+        login: usuario.login, equipeId: usuario.equipeId, dia, primeiraAberturaEm: Timestamp.now(), ultimaAberturaEm: Timestamp.now(),
+        aberturas: 2, telas: { hoje: 2 }, plataforma: 'instalado', versaoApp: '3.16.0',
+      });
+    });
+  }
+
+  describe('usoApp', () => {
+    it('a pessoa lê (mesmo sem existir) e cria o documento de HOJE dela', async () => {
+      const db = autenticarComo(usuarios.colaborador);
+      const ref = doc(db, 'usoApp', idDeHoje(usuarios.colaborador.login));
+      await assertSucceeds(getDoc(ref));
+      await assertSucceeds(setDoc(ref, docDeUso(usuarios.colaborador)));
+    });
+
+    it('nega criar o documento de outra pessoa, de outro dia ou de outra equipe', async () => {
+      const db = autenticarComo(usuarios.colaborador);
+      await assertFails(setDoc(doc(db, 'usoApp', idDeHoje(usuarios.colega.login)), docDeUso(usuarios.colega)));
+      const ontem = somarDias(hoje(), -1);
+      await assertFails(setDoc(doc(db, 'usoApp', idUsoDia(usuarios.colaborador.login, ontem)), docDeUso(usuarios.colaborador, { dia: ontem })));
+      await assertFails(setDoc(doc(db, 'usoApp', idDeHoje(usuarios.colaborador.login)), docDeUso(usuarios.colaborador, { equipeId: 'EQ_CODB_NOC' })));
+    });
+
+    it('nega campo extra, tela inventada e contador absurdo', async () => {
+      const db = autenticarComo(usuarios.colaborador);
+      const ref = doc(db, 'usoApp', idDeHoje(usuarios.colaborador.login));
+      await assertFails(setDoc(ref, docDeUso(usuarios.colaborador, { nome: 'Caio' })));
+      await assertFails(setDoc(ref, docDeUso(usuarios.colaborador, { telas: { hoje: 1, secreta: 1 } })));
+      await assertFails(setDoc(ref, docDeUso(usuarios.colaborador, { aberturas: 999 })));
+      await assertFails(setDoc(ref, docDeUso(usuarios.colaborador, { telas: { hoje: 501 } })));
+      await assertFails(setDoc(ref, docDeUso(usuarios.colaborador, { primeiraAberturaEm: Timestamp.fromDate(new Date('2020-01-01T00:00:00Z')) })));
+    });
+
+    it('soma aberturas e telas no documento de hoje, mas não mexe no que já aconteceu', async () => {
+      await semearUso(usuarios.colaborador);
+      const db = autenticarComo(usuarios.colaborador);
+      const ref = doc(db, 'usoApp', idDeHoje(usuarios.colaborador.login));
+      await assertSucceeds(updateDoc(ref, { ultimaAberturaEm: serverTimestamp(), aberturas: increment(1), 'telas.hoje': increment(1), 'telas.minha': increment(1) }));
+      await assertFails(updateDoc(ref, { primeiraAberturaEm: serverTimestamp() }));
+      await assertFails(updateDoc(ref, { login: usuarios.colega.login }));
+      await assertFails(updateDoc(ref, { ultimaAberturaEm: serverTimestamp(), aberturas: increment(50) }));
+      await assertFails(updateDoc(ref, { ultimaAberturaEm: serverTimestamp(), aberturas: increment(-1) }));
+    });
+
+    it('nega apagar', async () => {
+      await semearUso(usuarios.colaborador);
+      const db = autenticarComo(usuarios.colaborador);
+      await assertFails(deleteDoc(doc(db, 'usoApp', idDeHoje(usuarios.colaborador.login))));
+    });
+
+    it('um colega NÃO lê o uso do outro (nem por documento, nem por consulta)', async () => {
+      await semearUso(usuarios.colaborador);
+      const colega = autenticarComo(usuarios.colega);
+      await assertFails(getDoc(doc(colega, 'usoApp', idDeHoje(usuarios.colaborador.login))));
+      await assertFails(getDocs(query(collection(colega, 'usoApp'), where('equipeId', '==', 'EQ_COSI_SOC'), where('dia', '>=', somarDias(hoje(), -29)))));
+    });
+
+    it('a liderança da equipe lê o uso da equipe (consulta por equipe + dia); a de outra equipe não', async () => {
+      await semearUso(usuarios.colaborador);
+      await semearUso(usuarios.colega, somarDias(hoje(), -3));
+      const consulta = (db: ReturnType<typeof autenticarComo>) => getDocs(query(
+        collection(db, 'usoApp'), where('equipeId', '==', 'EQ_COSI_SOC'), where('dia', '>=', somarDias(hoje(), -29)),
+      ));
+      const resposta = await assertSucceeds(consulta(autenticarComo(usuarios.gestor)));
+      expect(resposta.size).toBe(2);
+      await assertFails(consulta(autenticarComo(usuarios.externo)));
+      await assertFails(consulta(autenticarComo(usuarios.colega)));
+    });
+
+    it('a pessoa lista o próprio uso (consulta por login)', async () => {
+      await semearUso(usuarios.colaborador);
+      const db = autenticarComo(usuarios.colaborador);
+      await assertSucceeds(getDocs(query(collection(db, 'usoApp'), where('login', '==', usuarios.colaborador.login))));
+    });
+  });
+
+  describe('recados — recebeu e visualizou', () => {
+    const recado = () => ({
+      id: 'rec-uso-1', schemaVersion: 2, equipeId: 'EQ_COSI_SOC', grupoPlantaoId: '', remetenteLogin: usuarios.gestor.login, remetenteNome: usuarios.gestor.nome,
+      destinatarioLogin: usuarios.colaborador.login, destinatarioNome: usuarios.colaborador.nome, texto: 'Consegue cobrir sábado?', status: 'ENVIADO', resposta: '',
+      criadoEm: Timestamp.now(), respondidoEm: null, expiraEm: Timestamp.fromDate(new Date(Date.now() + 3 * 86_400_000)),
+    });
+    beforeEach(async () => {
+      await ambiente.withSecurityRulesDisabled(async (contexto) => {
+        await setDoc(doc(contexto.firestore(), 'recados', 'rec-uso-1'), recado());
+      });
+    });
+
+    it('o destinatário marca que recebeu e que viu (uma vez cada, com a hora do servidor)', async () => {
+      const ref = doc(autenticarComo(usuarios.colaborador), 'recados', 'rec-uso-1');
+      await assertSucceeds(updateDoc(ref, { recebidoEm: serverTimestamp() }));
+      await assertSucceeds(updateDoc(ref, { visualizadoEm: serverTimestamp() }));
+    });
+
+    it('nega refazer a marca, inventar a hora ou mexer em outro campo junto', async () => {
+      const ref = doc(autenticarComo(usuarios.colaborador), 'recados', 'rec-uso-1');
+      await assertSucceeds(updateDoc(ref, { recebidoEm: serverTimestamp() }));
+      await assertFails(updateDoc(ref, { recebidoEm: serverTimestamp() }));
+      await assertFails(updateDoc(ref, { visualizadoEm: Timestamp.fromDate(new Date('2020-01-01T00:00:00Z')) }));
+      await assertFails(updateDoc(ref, { visualizadoEm: serverTimestamp(), texto: 'Outro texto' }));
+    });
+
+    it('nega o remetente e terceiros marcarem a leitura', async () => {
+      await assertFails(updateDoc(doc(autenticarComo(usuarios.gestor), 'recados', 'rec-uso-1'), { recebidoEm: serverTimestamp() }));
+      await assertFails(updateDoc(doc(autenticarComo(usuarios.colega), 'recados', 'rec-uso-1'), { recebidoEm: serverTimestamp() }));
+    });
+
+    it('o remetente NÃO consegue criar o recado já marcado como visto', async () => {
+      const gestor = autenticarComo(usuarios.gestor);
+      await assertFails(setDoc(doc(gestor, 'recados', 'rec-uso-2'), { ...recado(), id: 'rec-uso-2', visualizadoEm: serverTimestamp(), criadoEm: serverTimestamp() }));
+    });
+
+    it('responder continua funcionando para o destinatário', async () => {
+      const ref = doc(autenticarComo(usuarios.colaborador), 'recados', 'rec-uso-1');
+      await assertSucceeds(updateDoc(ref, { recebidoEm: serverTimestamp() }));
+      await assertSucceeds(updateDoc(ref, {
+        status: 'RESPONDIDO', resposta: 'Posso', respondidoEm: serverTimestamp(), expiraEm: Timestamp.fromDate(new Date(Date.now() + 86_400_000)),
+      }));
+    });
+  });
+
+  describe('recadosGrupo — leituras', () => {
+    const grupo = () => ({
+      id: 'grp-uso-1', schemaVersion: 1, alvoTipo: 'EQUIPE', alvoId: 'EQ_COSI_SOC', alvoNome: 'Equipe SOC', remetenteLogin: usuarios.gestor.login,
+      remetenteNome: usuarios.gestor.nome, texto: 'Escala publicada', criadoEm: Timestamp.now(),
+      expiraEm: Timestamp.fromDate(new Date(Date.now() + 3 * 86_400_000)), respostas: {},
+    });
+    beforeEach(async () => {
+      await ambiente.withSecurityRulesDisabled(async (contexto) => {
+        await setDoc(doc(contexto.firestore(), 'recadosGrupo', 'grp-uso-1'), grupo());
+      });
+    });
+    const marca = (login: string, campo: 'recebidoEm' | 'visualizadoEm') => new FieldPath('leituras', login, campo);
+
+    it('o integrante marca a PRÓPRIA leitura: recebeu e depois viu', async () => {
+      const ref = doc(autenticarComo(usuarios.colaborador), 'recadosGrupo', 'grp-uso-1');
+      await assertSucceeds(updateDoc(ref, marca(usuarios.colaborador.login, 'recebidoEm'), serverTimestamp()));
+      await assertSucceeds(updateDoc(ref, marca(usuarios.colaborador.login, 'visualizadoEm'), serverTimestamp()));
+    });
+
+    it('nega marcar a leitura de outra pessoa, o remetente marcar e refazer a marca', async () => {
+      const ref = doc(autenticarComo(usuarios.colaborador), 'recadosGrupo', 'grp-uso-1');
+      await assertFails(updateDoc(ref, marca(usuarios.colega.login, 'recebidoEm'), serverTimestamp()));
+      await assertFails(updateDoc(doc(autenticarComo(usuarios.gestor), 'recadosGrupo', 'grp-uso-1'), marca(usuarios.gestor.login, 'recebidoEm'), serverTimestamp()));
+      await assertSucceeds(updateDoc(ref, marca(usuarios.colaborador.login, 'recebidoEm'), serverTimestamp()));
+      await assertFails(updateDoc(ref, marca(usuarios.colaborador.login, 'recebidoEm'), serverTimestamp()));
+    });
+
+    it('quem é de outra equipe não marca leitura', async () => {
+      await assertFails(updateDoc(doc(autenticarComo(usuarios.externo), 'recadosGrupo', 'grp-uso-1'), marca(usuarios.externo.login, 'recebidoEm'), serverTimestamp()));
+    });
+
+    it('responder ao grupo continua funcionando', async () => {
+      const ref = doc(autenticarComo(usuarios.colaborador), 'recadosGrupo', 'grp-uso-1');
+      await assertSucceeds(updateDoc(ref, marca(usuarios.colaborador.login, 'recebidoEm'), serverTimestamp()));
+      await assertSucceeds(updateDoc(ref, new FieldPath('respostas', usuarios.colaborador.login), { nome: usuarios.colaborador.nome, texto: 'Entendi', em: serverTimestamp() }));
     });
   });
 });

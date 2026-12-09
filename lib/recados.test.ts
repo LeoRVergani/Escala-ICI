@@ -204,3 +204,39 @@ describe('RECADOS-3 — mensagem para um GRUPO (equipe ou Plantão)', () => {
     expect(lerRecadoGrupo('g', { id: 'g' })).toBeNull();
   });
 });
+
+describe('USO-APP-1 — recebeu e visualizou', () => {
+  const base = {
+    schemaVersion: 2, equipeId: 'EQ_SOC', grupoPlantaoId: '', remetenteLogin: 'marina', remetenteNome: 'Marina', destinatarioLogin: 'ana',
+    destinatarioNome: 'Ana', texto: 'Oi', status: 'ENVIADO', resposta: '', criadoEm: AGORA, respondidoEm: null, expiraEm: '2026-11-20T15:00:00.000Z',
+  };
+
+  it('o recado lê as marcas de leitura quando existem e fica sem elas nos recados antigos', () => {
+    const novo = lerRecado('r', { ...base, recebidoEm: '2026-11-17T15:01:00.000Z', visualizadoEm: '2026-11-17T15:09:00.000Z' });
+    expect(novo?.recebidoEm).toBe('2026-11-17T15:01:00.000Z');
+    expect(novo?.visualizadoEm).toBe('2026-11-17T15:09:00.000Z');
+    const antigo = lerRecado('r', base);
+    expect(antigo?.recebidoEm ?? null).toBeNull();
+    expect(antigo?.visualizadoEm ?? null).toBeNull();
+  });
+
+  it('a mensagem de grupo lê a leitura de cada integrante, em ordem de login', () => {
+    const lido = lerRecadoGrupo('g', {
+      schemaVersion: 1, alvoTipo: 'EQUIPE', alvoId: 'EQ_SOC', alvoNome: 'Equipe SOC', remetenteLogin: 'marina', remetenteNome: 'Marina', texto: 'Oi',
+      criadoEm: AGORA, expiraEm: '2026-11-20T15:00:00.000Z', respostas: {},
+      leituras: { 'caio.monteiro': { recebidoEm: '2026-11-17T15:02:00.000Z' }, 'ana.lima': { recebidoEm: '2026-11-17T15:01:00.000Z', visualizadoEm: '2026-11-17T15:05:00.000Z' } },
+    });
+    expect(lido?.leituras).toEqual([
+      { login: 'ana.lima', recebidoEm: '2026-11-17T15:01:00.000Z', visualizadoEm: '2026-11-17T15:05:00.000Z' },
+      { login: 'caio.monteiro', recebidoEm: '2026-11-17T15:02:00.000Z', visualizadoEm: null },
+    ]);
+  });
+
+  it('mensagem de grupo sem leituras (as antigas) continua válida', () => {
+    const lido = lerRecadoGrupo('g', {
+      schemaVersion: 1, alvoTipo: 'EQUIPE', alvoId: 'EQ_SOC', alvoNome: 'Equipe SOC', remetenteLogin: 'marina', remetenteNome: 'Marina', texto: 'Oi',
+      criadoEm: AGORA, expiraEm: '2026-11-20T15:00:00.000Z', respostas: {},
+    });
+    expect(lido?.leituras).toEqual([]);
+  });
+});

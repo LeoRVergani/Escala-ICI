@@ -26,9 +26,10 @@ export type TelaDashboard =
   | 'colaboradores'
   | 'informacoes'
   | 'recados'
+  | 'uso'
   | 'escalaPlantao';
 
-export type AreaNavegacaoDashboard = 'visao' | 'escalas' | 'trocas' | 'usuarios' | 'administracao' | 'equipe' | 'liderancas' | 'colaboradores' | 'informacoes' | 'recados';
+export type AreaNavegacaoDashboard = 'visao' | 'escalas' | 'trocas' | 'usuarios' | 'administracao' | 'equipe' | 'liderancas' | 'colaboradores' | 'informacoes' | 'recados' | 'uso';
 
 export function areaNavegacaoDaTela(tela: TelaDashboard): AreaNavegacaoDashboard {
   switch (tela) {
