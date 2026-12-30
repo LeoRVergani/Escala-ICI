@@ -12,6 +12,9 @@ O Dashboard tem a sua própria versão: veja `CHANGELOG-DASHBOARD.md`. O App con
 ao voltar para a tela e a cada 15 minutos; se a versão publicada for outra,
 mostra **"Nova versão disponível · Atualizar"**.
 
+## 3.16.1 — o Perfil não mostra mais o aviso sobre o uso do App (patch 0127)
+- Removido do Perfil o texto "A liderança da sua equipe vê quando você abre o App…". A medição continua igual: só contadores de abertura e telas vistas, para a liderança avaliar a aceitação do App. Nada do que a pessoa escreve é registrado.
+
 ## 3.16.0 — o App passa a registrar abertura e telas vistas, e as mensagens mostram "chegou" e "viu" (patch 0125)
 - **Para a liderança saber se o App está sendo usado:** o App registra, **uma vez por pessoa por dia**, quantas vezes foi aberto e quais telas foram vistas (Hoje, Agenda, Trocas, Plantão, Mensagens, Equipe, Perfil). **Não registra o que a pessoa escreve nem o que decide.**
 - **Poucas escritas** (plano gratuito): o App junta tudo na memória e grava no máximo **a cada 5 minutos**; voltar ao App depois de 30 minutos parado conta como nova abertura. Se a gravação falhar, nada aparece na tela.

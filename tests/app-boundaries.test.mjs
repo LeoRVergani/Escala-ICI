@@ -1892,15 +1892,14 @@ test('TROCA-GESTOR-COMPETENCIAS-1 — o Dashboard acompanha as trocas da compet�
   assert.doesNotMatch(modulo, /firebase|from 'react'|localStorage/u);
 });
 
-test('USO-APP-1 — uso do App: poucas escritas, só contadores, só a liderança lê, aviso no Perfil e aba no Dashboard', async () => {
+test('USO-APP-1 — uso do App: poucas escritas, só contadores, só a liderança lê e aba no Dashboard', async () => {
   const [app, hook, repo, puro, regras, indices, dash, recados] = await Promise.all([
     ler('apps/app/src/EmployeeApp.tsx'), ler('apps/app/src/usoApp/useUsoApp.ts'), ler('lib/firebase/usoAppRepository.ts'), ler('lib/usoApp.ts'),
     ler('firestore.rules'), ler('firestore.indexes.json'), ler('apps/dashboard/src/DashboardApp.tsx'), ler('apps/app/src/recados/useRecados.ts'),
   ]);
   // o App só registra com a sessão pronta e fora da demonstração, e avisa a pessoa no Perfil
   assert.match(app, /useUsoApp\(\{ login: loginUsuario, equipeId: usuario\?\.equipeId \?\? '', tela, ativo: listenersLiberados \}\)/u);
-  assert.match(app, /className="profile-privacidade"/u);
-  assert.match(app, /A liderança da sua equipe vê quando você abre o App/u);
+  assert.doesNotMatch(app, /profile-privacidade/u, 'o Perfil não exibe aviso de monitoramento (decisão do coordenador)');
   // poucas escritas: agrupa e grava no máximo a cada 5 minutos; nunca lança erro para a tela
   assert.match(puro, /INTERVALO_GRAVACAO_MS = 5 \* 60_000/u);
   assert.match(hook, /agendar\(\)/u);

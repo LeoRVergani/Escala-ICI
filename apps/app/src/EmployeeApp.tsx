@@ -79,7 +79,6 @@ import {
   CloudMoonRain,
   BellPlus,
   TriangleAlert,
-  Eye,
 } from 'lucide-react';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -7060,10 +7059,6 @@ export function EmployeeApp() {
             <button className="secondary-button profile-logout" type="button" onClick={() => void encerrarSessao()}>
               <LogOut size={17} /> Sair deste dispositivo
             </button>
-            {/* USO-APP-1 — transparência: a liderança vê quando a pessoa abre o App, nunca o que ela escreve. */}
-            <p className="profile-privacidade">
-              <Eye size={13} aria-hidden="true" /> A liderança da sua equipe vê quando você abre o App e quais telas usa. Não vê o que você escreve.
-            </p>
             {/* VERSAO-APP-1 — para saber se o App realmente atualizou. */}
             <p className="profile-versao">
               <Info size={13} aria-hidden="true" /> Versão do App: <strong>{numeroVersaoApp()}</strong>

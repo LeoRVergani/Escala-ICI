@@ -8805,23 +8805,6 @@ button.plantoes-agora-pessoa:focus-visible { outline: none; box-shadow: var(--fo
   .app-shell.product-app .tempo-turno-chuva { font-size: 10px; }
 }
 
-/* USO-APP-1 — aviso de transparência no Perfil (a liderança vê quando a pessoa abre o App). */
-.profile-privacidade {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  grid-column: 1 / -1;
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border);
-  background: var(--surface-muted);
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.45;
-}
-.profile-privacidade svg { flex: none; margin-top: 2px; }
-
 /* VERSAO-APP-1 — versão do App no Perfil. */
 .profile-versao {
   display: inline-flex;
