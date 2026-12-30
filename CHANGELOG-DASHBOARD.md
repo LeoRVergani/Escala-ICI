@@ -15,6 +15,13 @@ Regra (versionamento semântico), a mesma do App (`CHANGELOG.md`):
 → sobe o App; mexeu nos dois → sobe os dois. Um teste de fronteira confere que o número do `package.json` é o da
 primeira seção deste arquivo (e do `CHANGELOG.md`, no caso do App).
 
+## 1.16.1 — correção: o Plantão não publica mais plantões fora do período escolhido (patch 0126)
+- **Problema:** ao importar a planilha do ano anterior e trocar só a competência e as datas nos campos, os plantões continuavam com as datas antigas. O Plantão era publicado "No ar" com "32 plantões", mas com o calendário vazio.
+- **Agora o botão Publicar fica bloqueado** quando há plantões que começam fora do período (o dia anterior e o seguinte continuam permitidos, por causa da borda de 43h). O editor mostra um aviso com o motivo, a primeira data fora e a saída: **Usar [mês da planilha]** ou **Usar o período oficial**.
+- **O período acompanha a competência:** ao escolher o mês, Início e Fim são preenchidos pelo calendário do ponto (Janeiro de 2027 = 16/12/2026 a 16/01/2027). Ninguém precisa digitar datas.
+- **Aviso de importação mais claro:** quando a planilha é de outro mês que o escolhido, diz de que mês ela é e qual período importar (ex.: "Esta planilha é de Janeiro de 2026 (26/12 a 25/01), não de Janeiro de 2027. Para Janeiro de 2027, importe o relatório de 16/12/2026 a 16/01/2027.").
+- Só Dashboard: não precisa de mudança no App nem nas regras do Firestore.
+
 ## 1.16.0 — nova aba "Uso do app": quem abre o App, o que olha e se as mensagens chegam e são vistas (patch 0125)
 - **Nova aba "Uso do app"** (menu da liderança): leitura rápida ("Boa adoção / média / baixa"), 4 números (acessaram hoje, últimos 7 dias, só consultam a escala, sem acesso em 30 dias), gráfico de **acessos por dia**, **o que as pessoas olham** (telas) e a tabela de **pessoas** com situação, último acesso, dias com uso, "como usa" (**Só consulta a escala** / Usa os recursos), telas mais vistas e aparelho (instalado ou navegador). Filtro por período (7 ou 30 dias) e por grupo.
 - **Mensagens enviadas:** para cada mensagem sua que ainda vale, quantas pessoas **receberam**, **viram** e **responderam**, e a lista de quem está em cada estado (inclusive quem ainda não recebeu).

@@ -464,3 +464,12 @@ test('36. usuário ausente pode ser criado e vinculado no modal, sempre na equip
   assert.match(dashboard, /souAdmin && participanteVinculoCadastro === null/u);
   assert.doesNotMatch(dashboard, /onCriarUsuarioParaVinculo=\{\(\) => setTela\('usuarios'\)\}/u);
 });
+
+test('PLANTAO-PERIODO-1 — nunca publicar plantões fora do período: botão e ação bloqueados, período acompanha a competência', async () => {
+  const dashboard = await ler('apps/dashboard/src/DashboardApp.tsx');
+  assert.match(dashboard, /avaliarAderenciaPlantaoAoPeriodo\(atribuicoesEditaveisPlantao, periodoInicioRascunho, periodoFimRascunho\)/u);
+  assert.match(dashboard, /!podePublicarPlantaoPelaSaude \|\| !periodoPlantaoCoerente\}/u, 'o botão Publicar precisa respeitar o período');
+  assert.match(dashboard, /if \(!periodoPlantaoCoerente\) \{\s*setErroRascunhoPlantao\(/u, 'a ação de publicar também bloqueia');
+  assert.match(dashboard, /className="alert warning plantao-periodo-aviso"/u, 'o aviso explica a saída ao coordenador');
+  assert.match(dashboard, /const periodoOficial = periodoDaCompetencia\(evento\.target\.value\);/u, 'trocar a competência atualiza o período sozinho');
+});

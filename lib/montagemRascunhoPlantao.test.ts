@@ -21,6 +21,7 @@ import {
   resumirPorPessoa,
 } from './editorPlantao';
 import {
+  avaliarAderenciaPlantaoAoPeriodo,
   competenciaAnterior,
   analisarCompetenciaImportacaoPlantao,
   competenciaDoDia,
@@ -1580,5 +1581,33 @@ describe('copiarAtribuicoesParaNovaCompetencia — Fase ESCALAS-UX-1C ("Usar per
       competenciaExistente: null,
     });
     expect(competencia.origem).toBe('COPIADO');
+  });
+});
+
+describe('PLANTAO-PERIODO-1 — plantões que cabem no período escolhido', () => {
+  const dia = (data: string) => ({ inicio: { data, hora: '19:00' } });
+
+  it('planilha de Janeiro/2026 num período de Janeiro/2027: tudo fora (o calendário ficaria vazio)', () => {
+    const planilha = ['2025-12-25', '2025-12-26', '2026-01-10', '2026-01-25'].map(dia);
+    const resultado = avaliarAderenciaPlantaoAoPeriodo(planilha, '2026-12-16', '2027-01-16');
+    expect(resultado).toEqual({ total: 4, dentro: 0, contexto: 0, fora: 4, primeiraDataFora: '2025-12-25' });
+  });
+
+  it('planilha certa: dentro do período, com o dia anterior/seguinte como contexto permitido', () => {
+    const planilha = ['2026-12-15', '2026-12-16', '2027-01-05', '2027-01-16', '2027-01-17'].map(dia);
+    const resultado = avaliarAderenciaPlantaoAoPeriodo(planilha, '2026-12-16', '2027-01-16');
+    expect(resultado).toEqual({ total: 5, dentro: 3, contexto: 2, fora: 0, primeiraDataFora: null });
+  });
+
+  it('um único plantão de outro mês já conta como fora', () => {
+    const resultado = avaliarAderenciaPlantaoAoPeriodo([dia('2027-01-05'), dia('2027-02-10')], '2026-12-16', '2027-01-16');
+    expect(resultado.fora).toBe(1);
+    expect(resultado.primeiraDataFora).toBe('2027-02-10');
+  });
+
+  it('período vazio ou inválido nunca bloqueia nem lança', () => {
+    expect(avaliarAderenciaPlantaoAoPeriodo([dia('2025-12-25')], '', '').fora).toBe(0);
+    expect(avaliarAderenciaPlantaoAoPeriodo([dia('2025-12-25')], '2027-01-16', '2026-12-16').fora).toBe(0);
+    expect(avaliarAderenciaPlantaoAoPeriodo([], '2026-12-16', '2027-01-16')).toEqual({ total: 0, dentro: 0, contexto: 0, fora: 0, primeiraDataFora: null });
   });
 });

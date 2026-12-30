@@ -215,6 +215,7 @@ import {
 } from '@/lib/firebase/plantaoWriteRepository';
 import {
   analisarCompetenciaImportacaoPlantao,
+  avaliarAderenciaPlantaoAoPeriodo,
   competenciaAnterior,
   copiarAtribuicoesParaNovaCompetencia,
   dataPertenceCompetencia,
@@ -507,6 +508,11 @@ type FiltroTrocas = 'pendentes' | 'aprovadas' | 'recusadas' | 'historico';
  * se não estiver no formato `YYYY-MM-DD` esperado) em vez de quebrar o
  * render (hotfix RangeError em modais de troca, ver lib/dataSegura.ts).
  */
+/** AAAA-MM-DD → DD/MM/AAAA (vazio se a data não vier completa) — para as mensagens do editor de Plantão. */
+function dataBrPlantao(dataIso: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/u.test(dataIso) ? dataIso.split('-').reverse().join('/') : dataIso;
+}
+
 function formatarDataCurta(dataIso: string | null | undefined): string {
   if (typeof dataIso !== 'string' || dataIso.trim() === '') {
     return '—';
@@ -4218,6 +4224,17 @@ export function DashboardApp() {
    */
   const podePublicarPlantaoPelaSaude = saudePlantaoRascunho === null || saudePlantaoRascunho.podePublicar;
   /**
+   * PLANTAO-PERIODO-1 — publicar com plantões fora do período escolhido gera uma escala "No ar" com o calendário VAZIO (foi o que
+   * aconteceu ao trocar só o ano nos campos, com a planilha do ano anterior). Bloqueia a publicação e explica a saída: usar a
+   * competência real da planilha ou importar o relatório do período certo.
+   */
+  const aderenciaPeriodoPlantao = avaliarAderenciaPlantaoAoPeriodo(atribuicoesEditaveisPlantao, periodoInicioRascunho, periodoFimRascunho);
+  const periodoPlantaoCoerente = aderenciaPeriodoPlantao.fora === 0;
+  const analiseRealPlantao = analisarCompetenciaImportacaoPlantao(atribuicoesEditaveisPlantao);
+  const planilhaPlantaoDeOutraCompetencia = analiseRealPlantao.estado === 'UNICA' && analiseRealPlantao.competencia !== competenciaRascunho.trim()
+    ? analiseRealPlantao
+    : null;
+  /**
    * Gate na identidade REAL, nunca na simulada — a aba de Administração
    * precisa continuar acessível (para "Sair da simulação") mesmo enquanto o
    * admin está simulando um gestor comum.
@@ -6704,7 +6721,11 @@ export function DashboardApp() {
       if (competenciaFoiAjustada) {
         const periodoDetectado = periodoDaCompetencia(competenciaDetectada);
         const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-        setMensagem(`Competência ajustada de ${competenciaInformada} para ${competenciaDetectada} com base nas ocorrências da planilha${periodoDetectado ? ` (período de ${ddmm(periodoDetectado.periodoInicio)} a ${ddmm(periodoDetectado.periodoFim)})` : ''}.`);
+        const periodoInformado = competenciaInformada === undefined ? null : periodoDaCompetencia(competenciaInformada);
+        setMensagem(
+          `Esta planilha é de ${formatarCompetencia(competenciaDetectada)}${periodoDetectado ? ` (${ddmm(periodoDetectado.periodoInicio)} a ${ddmm(periodoDetectado.periodoFim)})` : ''}, não de ${formatarCompetencia(competenciaInformada ?? '')}. `
+          + `Abri como ${formatarCompetencia(competenciaDetectada)}.${periodoInformado === null ? '' : ` Para ${formatarCompetencia(competenciaInformada ?? '')}, importe o relatório de ${ddmm(periodoInformado.periodoInicio)}/${periodoInformado.periodoInicio.slice(0, 4)} a ${ddmm(periodoInformado.periodoFim)}/${periodoInformado.periodoFim.slice(0, 4)}.`}`,
+        );
       }
       return true;
     }
@@ -8870,6 +8891,10 @@ export function DashboardApp() {
       setErroRascunhoPlantao('Você não está configurado como responsável por esta escala.');
       return;
     }
+    if (!periodoPlantaoCoerente) {
+      setErroRascunhoPlantao('Há plantões fora do período escolhido. Corrija o período ou importe a planilha certa antes de publicar.');
+      return;
+    }
     setPublicandoPlantao(true);
     setErroRascunhoPlantao('');
     try {
@@ -10763,11 +10788,13 @@ export function DashboardApp() {
                         title={
                           !rascunhoPlantaoProntoParaPublicar
                             ? 'Salve o rascunho atual antes de publicar.'
-                            : !podePublicarPlantaoPelaSaude
+                            : !periodoPlantaoCoerente
+                              ? 'Há plantões fora do período escolhido — veja o aviso acima do calendário.'
+                              : !podePublicarPlantaoPelaSaude
                               ? 'Existem problemas que precisam ser corrigidos antes de publicar — veja "Revisar publicação".'
                               : undefined
                         }
-                        disabled={publicandoPlantao || salvandoRascunhoPlantao || !rascunhoPlantaoProntoParaPublicar || !podePublicarPlantaoPelaSaude}
+                        disabled={publicandoPlantao || salvandoRascunhoPlantao || !rascunhoPlantaoProntoParaPublicar || !podePublicarPlantaoPelaSaude || !periodoPlantaoCoerente}
                         onClick={() => setConfirmarPublicacaoPlantaoAberta(true)}
                       >
                         <span className="plantao-passo-numero" aria-hidden="true">3</span>
@@ -10826,6 +10853,12 @@ export function DashboardApp() {
                         value={competenciaRascunho}
                         onChange={(evento) => {
                           setCompetenciaRascunho(evento.target.value);
+                          // PLANTAO-PERIODO-1 — o período acompanha a competência (calendário do ponto): ninguém digita datas à mão.
+                          const periodoOficial = periodoDaCompetencia(evento.target.value);
+                          if (periodoOficial !== null) {
+                            setPeriodoInicioRascunho(periodoOficial.periodoInicio);
+                            setPeriodoFimRascunho(periodoOficial.periodoFim);
+                          }
                           setRascunhoPlantaoSalvoEm(null);
                           setPlantaoPossuiAlteracoesNaoSalvas(true);
                         }}
@@ -10873,6 +10906,55 @@ export function DashboardApp() {
                         })));
                       }}
                     />
+                  )}
+                  {!periodoPlantaoCoerente && (
+                    <div className="alert warning plantao-periodo-aviso" role="alert">
+                      <strong>Os plantões desta planilha não cabem no período escolhido.</strong>
+                      <p>
+                        {aderenciaPeriodoPlantao.fora} de {aderenciaPeriodoPlantao.total} começam fora de {dataBrPlantao(periodoInicioRascunho)} a {dataBrPlantao(periodoFimRascunho)}
+                        {aderenciaPeriodoPlantao.primeiraDataFora !== null ? ` (o primeiro em ${dataBrPlantao(aderenciaPeriodoPlantao.primeiraDataFora)})` : ''}
+                        . Publicar assim deixaria o calendário vazio, por isso o botão Publicar está bloqueado.
+                      </p>
+                      {planilhaPlantaoDeOutraCompetencia !== null ? (
+                        <>
+                          <p>
+                            Esta planilha é de <b>{formatarCompetencia(planilhaPlantaoDeOutraCompetencia.competencia)}</b>
+                            {' '}({dataBrPlantao(planilhaPlantaoDeOutraCompetencia.periodoInicio)} a {dataBrPlantao(planilhaPlantaoDeOutraCompetencia.periodoFim)}).
+                            {periodoDaCompetencia(competenciaRascunho.trim()) !== null && (
+                              <> Para publicar em <b>{formatarCompetencia(competenciaRascunho.trim())}</b>, importe o relatório de{' '}
+                                {dataBrPlantao(periodoDaCompetencia(competenciaRascunho.trim())!.periodoInicio)} a {dataBrPlantao(periodoDaCompetencia(competenciaRascunho.trim())!.periodoFim)}.</>
+                            )}
+                          </p>
+                          <button
+                            className="secondary-button compact-button"
+                            type="button"
+                            onClick={() => {
+                              setCompetenciaRascunho(planilhaPlantaoDeOutraCompetencia.competencia);
+                              setPeriodoInicioRascunho(planilhaPlantaoDeOutraCompetencia.periodoInicio);
+                              setPeriodoFimRascunho(planilhaPlantaoDeOutraCompetencia.periodoFim);
+                              setRascunhoPlantaoSalvoEm(null);
+                              setPlantaoPossuiAlteracoesNaoSalvas(true);
+                            }}
+                          >
+                            Usar {formatarCompetencia(planilhaPlantaoDeOutraCompetencia.competencia)}
+                          </button>
+                        </>
+                      ) : periodoDaCompetencia(competenciaRascunho.trim()) !== null && (
+                        <button
+                          className="secondary-button compact-button"
+                          type="button"
+                          onClick={() => {
+                            const oficial = periodoDaCompetencia(competenciaRascunho.trim())!;
+                            setPeriodoInicioRascunho(oficial.periodoInicio);
+                            setPeriodoFimRascunho(oficial.periodoFim);
+                            setRascunhoPlantaoSalvoEm(null);
+                            setPlantaoPossuiAlteracoesNaoSalvas(true);
+                          }}
+                        >
+                          Usar o período oficial ({dataBrPlantao(periodoDaCompetencia(competenciaRascunho.trim())!.periodoInicio)} a {dataBrPlantao(periodoDaCompetencia(competenciaRascunho.trim())!.periodoFim)})
+                        </button>
+                      )}
+                    </div>
                   )}
                   <div className="plantao-command-feedback">
                     <span>

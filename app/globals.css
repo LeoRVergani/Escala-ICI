@@ -11291,3 +11291,8 @@ button.soc-import-review-alerts-more:hover { text-decoration: underline; }
 }
 .uso-tabela td { white-space: nowrap; }
 .uso-tabela .uso-chips { flex-wrap: nowrap; }
+
+/* PLANTAO-PERIODO-1 — aviso do editor de Plantão: plantões fora do período escolhido. */
+.plantao-periodo-aviso { display: grid; gap: 8px; margin: 12px 0 0; line-height: 1.45; }
+.plantao-periodo-aviso p { margin: 0; }
+.plantao-periodo-aviso button { justify-self: start; }

@@ -195,6 +195,52 @@ export function sugerirCompetenciaPlantao(
   return { competencia, ...periodo };
 }
 
+/**
+ * PLANTAO-PERIODO-1 — quantos plantões do rascunho cabem no período escolhido. Um plantão "cabe" quando COMEÇA dentro de
+ * `periodoInicio..periodoFim`; começar exatamente no dia anterior ao início ou no dia seguinte ao fim é contexto permitido (a
+ * borda real de 43h, por exemplo). Qualquer outro é "fora": publicar assim gera uma escala "No ar" com o calendário vazio.
+ * Pura e tolerante: período ou data inválidos nunca lançam — sem período válido, nada é considerado fora.
+ */
+export interface AderenciaPlantaoAoPeriodo {
+  total: number;
+  dentro: number;
+  contexto: number;
+  fora: number;
+  /** Primeira data (AAAA-MM-DD) que começa fora do período, para a mensagem. */
+  primeiraDataFora: string | null;
+}
+
+export function avaliarAderenciaPlantaoAoPeriodo(
+  atribuicoes: readonly Pick<AtribuicaoPlantaoBruta, 'inicio'>[],
+  periodoInicio: string,
+  periodoFim: string,
+): AderenciaPlantaoAoPeriodo {
+  const vazio: AderenciaPlantaoAoPeriodo = { total: atribuicoes.length, dentro: atribuicoes.length, contexto: 0, fora: 0, primeiraDataFora: null };
+  if (!PADRAO_DATA_ISO.test(periodoInicio) || !PADRAO_DATA_ISO.test(periodoFim) || periodoInicio > periodoFim) {
+    return vazio;
+  }
+  const diaAntes = adicionarDias(periodoInicio, -1);
+  const diaDepois = adicionarDias(periodoFim, 1);
+  let dentro = 0;
+  let contexto = 0;
+  let fora = 0;
+  let primeiraDataFora: string | null = null;
+  for (const atribuicao of atribuicoes) {
+    const data = atribuicao.inicio.data;
+    if (data >= periodoInicio && data <= periodoFim) {
+      dentro += 1;
+    } else if (data === diaAntes || data === diaDepois) {
+      contexto += 1;
+    } else {
+      fora += 1;
+      if (primeiraDataFora === null || data < primeiraDataFora) {
+        primeiraDataFora = data;
+      }
+    }
+  }
+  return { total: atribuicoes.length, dentro, contexto, fora, primeiraDataFora };
+}
+
 export type AnaliseCompetenciaImportacaoPlantao =
   | { estado: 'VAZIA'; competencia: null; periodoInicio: null; periodoFim: null; ocorrenciasContexto: 0 }
   | { estado: 'UNICA'; competencia: string; periodoInicio: string; periodoFim: string; ocorrenciasContexto: number }
